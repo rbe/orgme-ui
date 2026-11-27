@@ -1,0 +1,291 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Corpus UI mock-up</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: fixed navigation rail on the left, one reading column on the right; a detail panel opens beside lists. */
+:root {
+  --bg: #f5f7fa; --surface: #ffffff; --line: #dfe4ec; --fg: #18212f; --muted: #5b6678;
+  --accent: #1f5fae; --accent-soft: #e4eefb;
+  --side-a: #1f6fb5; --side-a-soft: #e2f0fb;
+  --side-b: #b4621a; --side-b-soft: #fbeedd;
+  --side-i: #6b4fa8; --side-i-soft: #eee9f8;
+  --side-s: #5b6678; --side-s-soft: #e9edf2;
+  --ok: #1d7a4d; --warn: #a8660b; --bad: #b3312b; --mark: #ffe58a; --mark-fg: #18212f;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --r: 8px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161e; --surface: #19202b; --line: #2b3545; --fg: #e8edf4; --muted: #9aa6b8;
+  --accent: #7db4f2; --accent-soft: #1d2f47;
+  --side-a: #6db3ee; --side-a-soft: #17304a; --side-b: #e7a15a; --side-b-soft: #3d2a15;
+  --side-i: #b39be6; --side-i-soft: #2b2444; --side-s: #9aa6b8; --side-s-soft: #252e3b;
+  --ok: #5fc592; --warn: #e3ad52; --bad: #ef7f78; --mark: #6b5a12; --mark-fg: #fff6cf; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161e; --surface: #19202b; --line: #2b3545; --fg: #e8edf4; --muted: #9aa6b8;
+  --accent: #7db4f2; --accent-soft: #1d2f47;
+  --side-a: #6db3ee; --side-a-soft: #17304a; --side-b: #e7a15a; --side-b-soft: #3d2a15;
+  --side-i: #b39be6; --side-i-soft: #2b2444; --side-s: #9aa6b8; --side-s-soft: #252e3b;
+  --ok: #5fc592; --warn: #e3ad52; --bad: #ef7f78; --mark: #6b5a12; --mark-fg: #fff6cf; color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100%; }
+.rail { border-right: 1px solid var(--line); background: var(--surface); padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 12px; display: flex; flex-direction: column; gap: 20px; }
+.brand { font-weight: 700; letter-spacing: .02em; font-size: 15px; }
+.brand small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; letter-spacing: 0; }
+.navgroup { display: flex; flex-direction: column; gap: 2px; }
+.navgroup h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px 8px; font-weight: 600; }
+.nav { display: block; text-decoration: none; color: var(--fg); padding: 7px 8px; border-radius: 6px; }
+.nav:hover { background: var(--bg); }
+.nav[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav.off { color: var(--muted); }
+.main { padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); min-width: 0; }
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.note { background: var(--accent-soft); color: var(--fg); border-radius: var(--r); padding: 8px 12px; font-size: 13px; }
+h1 { font-size: 22px; margin: 0; text-wrap: balance; line-height: 1.25; }
+h2.sec { font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; }
+.fact b { font-size: 18px; font-variant-numeric: tabular-nums; display: block; }
+.fact span { color: var(--muted); font-size: 12px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.sidecol { border-top: 3px solid var(--c); padding-top: 10px; }
+.sidecol h3 { margin: 0 0 6px; font-size: 14px; color: var(--c); }
+.person { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 5px 6px; border-radius: 6px; }
+.person:hover { background: var(--bg); }
+.person em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.person small { color: var(--muted); display: block; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
+td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; padding-right: 16px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); text-align: left; font-weight: 500; }
+.linkish:hover { text-decoration: underline; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--side-s-soft); color: var(--side-s); white-space: nowrap; }
+.pill.open { background: var(--side-b-soft); color: var(--warn); } .pill.over { background: transparent; color: var(--bad); border: 1px solid var(--bad); }
+.pill.done { color: var(--ok); } .pill.refused { color: var(--bad); }
+.scroll { overflow-x: auto; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 5px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.flabel { font-size: 12px; color: var(--muted); margin-right: 2px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
+.month { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin: 14px 0 6px; }
+.month:first-child { margin-top: 0; }
+.rec { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: var(--r); padding: 10px 12px; margin-bottom: 8px; }
+.rec:hover, .rec[aria-current="true"] { border-color: var(--c); background: var(--csoft); }
+.rec time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+.rec .kind { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--c); font-weight: 600; display: block; }
+.rec .txt { font-weight: 500; }
+.rec .who { color: var(--muted); font-size: 13px; }
+.rec .who b { color: var(--fg); font-weight: 600; }
+.rec .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.detail { position: sticky; top: 12px; }
+.detail h3 { margin: 0 0 4px; font-size: 16px; text-wrap: balance; }
+.dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 4px 10px; margin: 12px 0; font-size: 13px; }
+.dl dt { color: var(--muted); } .dl dd { margin: 0; }
+blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--c); background: var(--csoft); border-radius: 0 6px 6px 0; }
+.src { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+mark { background: var(--mark); color: var(--mark-fg); padding: 0 2px; border-radius: 2px; }
+.rel { display: flex; flex-direction: column; gap: 6px; }
+.rel button { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 8px; }
+.rel span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: block; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; color: var(--muted); }
+.tab[aria-selected="true"] { color: var(--fg); border-color: var(--accent); font-weight: 600; }
+.empty { color: var(--muted); padding: 16px 0; }
+.close { float: right; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 8px; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 10px; padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .navgroup { flex-direction: row; flex-wrap: wrap; } .navgroup h2 { display: none; } .navgroup.maint { display: none; }
+  .split.has-detail { grid-template-columns: minmax(0, 1fr); } .detail { position: static; }
+  .rec { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+</style>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">corpus<small>Vogt and Krüger</small></div>
+    <nav class="navgroup" aria-label="Read">
+      <h2>Read</h2>
+      <a class="nav" href="#overview" data-nav="overview">Overview</a>
+      <a class="nav" href="#timeline" data-nav="timeline">Timeline</a>
+      <a class="nav" href="#people" data-nav="people">People</a>
+    </nav>
+    <nav class="navgroup maint" aria-label="Maintain">
+      <h2>Maintain</h2>
+      <span class="nav off">Merge names</span>
+      <span class="nav off">Import</span>
+      <span class="nav off">Analyse again</span>
+    </nav>
+  </aside>
+  <main class="main" id="main"><div class="wrap" id="view"></div></main>
+</div>
+
+<script>
+const SIDES = {
+  A: { name: "Side Vogt", c: "--side-a" }, B: { name: "Side Krüger", c: "--side-b" },
+  S: { name: "Supporters", c: "--side-s" }, I: { name: "Institutions", c: "--side-i" },
+};
+const PEOPLE = {
+  anna:  { name: "Anna Vogt", side: "A", role: "Party, tenant", via: "Mail, WhatsApp" },
+  marek: { name: "Marek Vogt", side: "A", role: "Supporter, brother", via: "WhatsApp" },
+  jonas: { name: "Jonas Krüger", side: "B", role: "Party, landlord", via: "Mail, WhatsApp, voice" },
+  ilse:  { name: "Ilse Krüger", side: "B", role: "Supporter, mother", via: "Mail" },
+  hv:    { name: "Hausverwaltung Lindner", side: "I", role: "Property manager", via: "Mail, PDF" },
+  board: { name: "Schlichtungsstelle Nord", side: "I", role: "Arbitration board", via: "Letter (PDF)" },
+  tess:  { name: "Tessa Brandt", side: "S", role: "Neighbour, witness", via: "Telegram" },
+};
+const TOPICS = { deposit: "Deposit of 2,400 EUR", handover: "Handover date", floor: "Damage to the floor", costs: "Utility cost statement" };
+const R = [
+  { id: 1, d: "2024-01-08", t: "09:12", k: "statement", by: "anna", to: ["jonas"], topic: "handover", text: "Anna gives notice and names 31 March as the last day.", q: "hiermit kündige ich die Wohnung zum 31.03.2024", src: ["Mail", "Kündigung Wohnung Marktstraße 4"], st: "" },
+  { id: 2, d: "2024-01-10", t: "18:40", k: "commitment", by: "jonas", to: ["anna"], topic: "deposit", text: "Jonas promises to return the deposit within 4 weeks after the handover.", q: "Die Kaution bekommst du innerhalb von vier Wochen nach Übergabe zurück", src: ["Mail", "Re: Kündigung Wohnung Marktstraße 4"], st: "open", due: "2024-04-26", rel: [[14, "contradicted by"], [19, "refused in"]] },
+  { id: 3, d: "2024-02-02", t: "11:05", k: "request", by: "anna", to: ["jonas"], topic: "handover", text: "Anna asks for a handover appointment on 28 March.", q: "Passt dir die Übergabe am 28.03. um 10 Uhr?", src: ["WhatsApp", "Chat Anna and Jonas"], st: "done", rel: [[4, "answered by"]] },
+  { id: 4, d: "2024-02-03", t: "08:21", k: "appointment", by: "jonas", to: ["anna"], topic: "handover", text: "Jonas confirms the handover on 28 March at 10:00.", q: "28.03. 10 Uhr passt", src: ["WhatsApp", "Chat Anna and Jonas"], st: "", rel: [[3, "answers"]] },
+  { id: 5, d: "2024-02-20", t: "14:30", k: "request", by: "hv", to: ["anna", "jonas"], topic: "costs", text: "The property manager asks both for the meter readings by 31 March.", q: "bitten wir um Mitteilung der Zählerstände bis 31.03.2024", src: ["PDF", "Schreiben Hausverwaltung 20.02."], st: "done", rel: [[9, "answered by"]] },
+  { id: 6, d: "2024-03-28", t: "10:00", k: "appointment", by: "jonas", to: ["anna"], topic: "handover", text: "Handover of the flat. Protocol signed by both.", q: "Übergabeprotokoll vom 28.03.2024, unterschrieben von beiden Parteien", src: ["PDF, OCR", "Übergabeprotokoll.pdf"], st: "" },
+  { id: 7, d: "2024-03-28", t: "10:00", k: "statement", by: "jonas", to: ["anna"], topic: "floor", text: "The protocol records no damage to the floor in the living room.", q: "Wohnzimmer: Boden ohne Beanstandung", src: ["PDF, OCR", "Übergabeprotokoll.pdf"], st: "", rel: [[11, "contradicted by"]] },
+  { id: 8, d: "2024-03-28", t: "12:47", k: "statement", by: "tess", to: ["anna"], topic: "floor", text: "Tessa says she saw the floor on the day and it was intact.", q: "ich war ja dabei, der Boden war völlig in Ordnung", src: ["Telegram", "Chat Anna and Tessa"], st: "", rel: [[7, "supports"]] },
+  { id: 9, d: "2024-03-29", t: "09:02", k: "statement", by: "anna", to: ["hv"], topic: "costs", text: "Anna sends the meter readings.", q: "Strom 48.213 kWh, Wasser 312 m³", src: ["Mail", "Zählerstände Marktstraße 4"], st: "", rel: [[5, "answers"]] },
+  { id: 10, d: "2024-04-12", t: "17:55", k: "request", by: "anna", to: ["jonas"], topic: "deposit", text: "Anna asks when the deposit will arrive.", q: "Wann kann ich mit der Kaution rechnen?", src: ["WhatsApp", "Chat Anna and Jonas"], st: "open" },
+  { id: 11, d: "2024-04-19", t: "20:14", k: "statement", by: "jonas", to: ["anna"], topic: "floor", text: "Jonas says the floor in the living room has deep scratches.", q: "im Wohnzimmer sind tiefe Kratzer im Parkett, das war vorher nicht", src: ["Voice message, transcript", "Sprachnachricht 19.04. 20:14"], st: "", rel: [[7, "contradicts"]] },
+  { id: 12, d: "2024-04-20", t: "08:30", k: "statement", by: "marek", to: ["anna"], topic: "floor", text: "Marek advises Anna to point to the signed protocol.", q: "verweis einfach auf das Protokoll, da steht ohne Beanstandung", src: ["WhatsApp", "Chat Anna and Marek"], st: "" },
+  { id: 13, d: "2024-04-22", t: "10:11", k: "request", by: "anna", to: ["jonas"], topic: "deposit", text: "Anna demands the full deposit by 6 May and refers to the protocol.", q: "fordere ich dich auf, die Kaution von 2.400 EUR bis zum 06.05.2024 zu überweisen", src: ["Mail", "Rückzahlung Kaution"], st: "open", due: "2024-05-06", rel: [[14, "answered by"]] },
+  { id: 14, d: "2024-04-30", t: "16:02", k: "decision", by: "jonas", to: ["anna"], topic: "deposit", text: "Jonas keeps 1,150 EUR of the deposit for the floor.", q: "behalte ich 1.150 EUR für die Reparatur des Parketts ein", src: ["Mail", "Re: Rückzahlung Kaution"], st: "refused", rel: [[2, "contradicts"], [13, "answers"]] },
+  { id: 15, d: "2024-05-02", t: "09:40", k: "payment", by: "jonas", to: ["anna"], topic: "deposit", text: "Jonas transfers 1,250 EUR.", q: "habe heute 1.250 EUR überwiesen", src: ["Mail", "Re: Rückzahlung Kaution"], st: "done", amount: "1,250 EUR" },
+  { id: 16, d: "2024-05-03", t: "11:26", k: "statement", by: "ilse", to: ["anna"], topic: "floor", text: "Ilse writes that she saw the scratches on 30 March.", q: "ich habe die Kratzer am 30.03. selbst gesehen", src: ["Mail", "Wohnung meines Sohnes"], st: "", rel: [[11, "supports"]] },
+  { id: 17, d: "2024-05-14", t: "13:00", k: "request", by: "anna", to: ["board"], topic: "deposit", text: "Anna files a request for arbitration over 1,150 EUR.", q: "beantrage ich die Durchführung eines Schlichtungsverfahrens", src: ["PDF", "Antrag Schlichtung.pdf"], st: "done", rel: [[18, "answered by"]] },
+  { id: 18, d: "2024-05-27", t: "", k: "deadline", by: "board", to: ["jonas"], topic: "deposit", text: "The board asks Jonas for a written reply by 17 June.", q: "wird Ihnen Gelegenheit zur Stellungnahme bis zum 17.06.2024 gegeben", src: ["PDF, OCR", "Schreiben Schlichtungsstelle 27.05."], st: "open", due: "2024-06-17", rel: [[17, "answers"]] },
+  { id: 19, d: "2024-06-04", t: "19:33", k: "statement", by: "jonas", to: ["anna"], topic: "deposit", text: "Jonas says he never promised a term of 4 weeks.", q: "von vier Wochen war nie die Rede", src: ["WhatsApp", "Chat Anna and Jonas"], st: "", rel: [[2, "contradicts"]] },
+  { id: 20, d: "2024-06-10", t: "10:15", k: "request", by: "hv", to: ["jonas"], topic: "costs", text: "The property manager asks Jonas for the statement of utility costs for 2023.", q: "bitten wir um Übersendung der Nebenkostenabrechnung 2023", src: ["Mail", "Nebenkosten 2023"], st: "open" },
+];
+const TODAY = "2024-06-20";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const P = (k) => PEOPLE[k];
+const sideOf = (r) => P(r.by).side;
+const cvars = (s) => `--c: var(${SIDES[s].c}); --csoft: var(${SIDES[s].c}-soft)`;
+const fmt = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const monthName = (m) => new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+const debtor = (r) => (r.k === "commitment" || r.k === "payment" ? r.by : r.to[r.to.length - 1]);
+const creditor = (r) => (r.k === "commitment" || r.k === "payment" ? r.to[0] : r.by);
+const overdue = (r) => r.st === "open" && r.due && r.due < TODAY;
+const state = { side: "", kind: "", topic: "", sel: null, person: "anna", tab: "said" };
+const view = document.getElementById("view");
+const NOTE = `<p class="note">Mock-up with invented data. It shows the proposed design for the new UI. No real archive is behind it.</p>`;
+
+function statusPill(r) {
+  if (overdue(r)) return `<span class="pill over">overdue since ${fmt(r.due)}</span>`;
+  if (r.st === "open") return `<span class="pill open">open${r.due ? ", due " + fmt(r.due) : ""}</span>`;
+  if (r.st === "done") return `<span class="pill done">answered</span>`;
+  if (r.st === "refused") return `<span class="pill refused">refused</span>`;
+  return "";
+}
+function card(r) {
+  return `<button class="rec" style="${cvars(sideOf(r))}" data-rec="${r.id}" aria-current="${state.sel === r.id}">
+    <time>${fmt(r.d)}${r.t ? "<br>" + r.t : ""}</time>
+    <span><span class="kind">${r.k}</span><span class="txt">${esc(r.text)}</span>
+    <span class="who"><br><b>${esc(P(r.by).name)}</b> to ${r.to.map((k) => esc(P(k).name)).join(", ")}</span>
+    <span class="meta"><span class="pill">${esc(TOPICS[r.topic])}</span><span class="pill">${esc(r.src[0])}</span>${statusPill(r)}</span></span></button>`;
+}
+function detail(r) {
+  const rel = (r.rel || []).map(([id, label]) => { const o = R.find((x) => x.id === id); return `<button data-rec="${id}"><span>${label}</span>${fmt(o.d)} · ${esc(P(o.by).name)}: ${esc(o.text)}</button>`; }).join("");
+  const body = `[${r.d}${r.t ? " " + r.t : ""}] ${P(r.by).name}:\n… <mark>${esc(r.q)}</mark> …`;
+  return `<aside class="panel detail" style="${cvars(sideOf(r))}" aria-label="Record">
+    <button class="close" data-close>Close</button>
+    <span class="kind" style="color: var(--c); font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase">${r.k}</span>
+    <h3>${esc(r.text)}</h3>${statusPill(r)}
+    <dl class="dl"><dt>Said by</dt><dd><button class="linkish" data-person="${r.by}">${esc(P(r.by).name)}</button> (${SIDES[sideOf(r)].name})</dd>
+    <dt>Said to</dt><dd>${r.to.map((k) => `<button class="linkish" data-person="${k}">${esc(P(k).name)}</button>`).join(", ")}</dd>
+    <dt>When</dt><dd>${fmt(r.d)}${r.t ? ", " + r.t : ""}</dd><dt>Topic</dt><dd>${esc(TOPICS[r.topic])}</dd>
+    <dt>Source</dt><dd>${esc(r.src[0])}: ${esc(r.src[1])}</dd></dl>
+    <h2 class="sec">Quote, checked against the source</h2><blockquote>${esc(r.q)}</blockquote>
+    <h2 class="sec" style="margin-top: 14px">Place in the source</h2><pre class="src">${body}</pre>
+    ${rel ? `<h2 class="sec" style="margin-top: 14px">Related</h2><div class="rel">${rel}</div>` : ""}</aside>`;
+}
+function chart() {
+  const months = [...new Set(R.map((r) => r.d.slice(0, 7)))].sort();
+  const order = ["A", "B", "S", "I"], W = 520, H = 150, pad = 24, bw = (W - pad * 2) / months.length;
+  const max = Math.max(...months.map((m) => R.filter((r) => r.d.startsWith(m)).length));
+  let bars = "";
+  months.forEach((m, i) => {
+    let y = H - 22; const x = pad + i * bw + bw * 0.2;
+    order.forEach((s) => { const n = R.filter((r) => r.d.startsWith(m) && sideOf(r) === s).length; const h = (n / max) * (H - 44); if (n) { y -= h; bars += `<rect x="${x}" y="${y}" width="${bw * 0.6}" height="${h - 1}" rx="2" fill="var(${SIDES[s].c})"><title>${SIDES[s].name}: ${n}</title></rect>`; } });
+    const tot = R.filter((r) => r.d.startsWith(m)).length;
+    bars += `<text x="${x + bw * 0.3}" y="${y - 5}" text-anchor="middle">${tot}</text><text x="${x + bw * 0.3}" y="${H - 6}" text-anchor="middle">${new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", { month: "short" })}</text>`;
+  });
+  return `<div class="scroll"><svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" style="min-width: 320px; max-width: ${W}px" role="img" aria-label="Records per month by side">${bars}<line x1="${pad}" x2="${W - pad}" y1="${H - 21.5}" y2="${H - 21.5}" stroke="var(--line)"/></svg></div>
+    <div class="legend">${order.map((s) => `<span><i class="dot" style="--c: var(${SIDES[s].c})"></i>${SIDES[s].name}</span>`).join("")}</div>`;
+}
+function overview() {
+  const srcs = {}; R.forEach((r) => { const s = r.src[0].split(",")[0]; srcs[s] = (srcs[s] || 0) + 1; });
+  const open = R.filter((r) => r.st === "open").sort((a, b) => (overdue(b) - overdue(a)) || a.d.localeCompare(b.d));
+  const sides = Object.keys(SIDES).map((s) => `<div class="sidecol" style="--c: var(${SIDES[s].c})"><h3>${SIDES[s].name}</h3>${Object.keys(PEOPLE).filter((k) => P(k).side === s).map((k) => `<button class="person" data-person="${k}"><span>${esc(P(k).name)}<small>${esc(P(k).role)}</small></span><em>${R.filter((r) => r.by === k).length}</em></button>`).join("")}</div>`).join("");
+  const topics = Object.keys(TOPICS).map((t) => { const rs = R.filter((r) => r.topic === t); return `<tr><td><button class="linkish" data-topic="${t}">${esc(TOPICS[t])}</button></td><td class="n">${rs.length}</td><td class="n">${rs.filter((r) => r.st === "open").length}</td><td>${fmt(rs[0].d)} to ${fmt(rs[rs.length - 1].d)}</td></tr>`; }).join("");
+  const openRows = open.map((r) => `<tr><td><button class="linkish" data-open="${r.id}">${esc(r.text)}</button><br><span class="sub">${esc(P(debtor(r)).name)} owes ${esc(P(creditor(r)).name)} · ${r.k}</span></td><td>${statusPill(r)}</td></tr>`).join("");
+  view.innerHTML = `${NOTE}<header><h1>Anna Vogt and Jonas Krüger: return of a deposit after a flat handover</h1>
+    <p class="sub">${fmt(R[0].d)} to ${fmt(R[R.length - 1].d)}. Read on ${fmt(TODAY)}.</p>
+    <div class="facts"><div class="fact"><b>${R.length}</b><span>records</span></div><div class="fact"><b>${Object.keys(PEOPLE).length}</b><span>people and institutions</span></div><div class="fact"><b>${open.length}</b><span>open items</span></div><div class="fact"><b>${R.filter((r) => (r.rel || []).some((x) => x[1].startsWith("contradict"))).length}</b><span>statements in a contradiction</span></div>${Object.entries(srcs).map(([k, v]) => `<div class="fact"><b>${v}</b><span>from ${esc(k)}</span></div>`).join("")}</div></header>
+    <section class="panel"><h2 class="sec">Who is involved. The number counts the statements of the person.</h2><div class="sides">${sides}</div></section>
+    <div class="grid2"><section class="panel"><h2 class="sec">Topics</h2><div class="scroll"><table><thead><tr><th>Topic</th><th class="n">Records</th><th class="n">Open</th><th>Period</th></tr></thead><tbody>${topics}</tbody></table></div></section>
+    <section class="panel"><h2 class="sec">Open items, overdue first</h2><table><tbody>${openRows}</tbody></table></section></div>
+    <section class="panel"><h2 class="sec">Records per month, by side</h2>${chart()}</section>`;
+}
+function chips(label, key, opts) { return `<span class="flabel">${label}</span>` + [["", "All"], ...opts].map(([v, l]) => `<button class="chip" data-f="${key}" data-v="${v}" aria-pressed="${state[key] === v}">${esc(l)}</button>`).join(""); }
+function timeline() {
+  const rs = R.filter((r) => (!state.side || sideOf(r) === state.side) && (!state.kind || r.k === state.kind) && (!state.topic || r.topic === state.topic));
+  let html = "", cur = "";
+  rs.forEach((r) => { const m = r.d.slice(0, 7); if (m !== cur) { cur = m; html += `<h3 class="month">${monthName(m)}</h3>`; } html += card(r); });
+  const sel = R.find((r) => r.id === state.sel);
+  view.innerHTML = `${NOTE}<header><h1>Timeline</h1><p class="sub">${rs.length} of ${R.length} records. Select a record to see its quote, its source and its relations.</p></header>
+    <div class="panel" style="display: flex; flex-direction: column; gap: 10px">
+      <div class="filters">${chips("Side", "side", Object.keys(SIDES).map((s) => [s, SIDES[s].name]))}</div>
+      <div class="filters">${chips("Kind", "kind", [...new Set(R.map((r) => r.k))].map((k) => [k, k]))}</div>
+      <div class="filters">${chips("Topic", "topic", Object.entries(TOPICS))}</div></div>
+    <div class="split ${sel ? "has-detail" : ""}"><div>${html || `<p class="empty">No record matches these filters. Remove one filter to see more.</p>`}</div>${sel ? detail(sel) : ""}</div>`;
+}
+function people() {
+  const k = state.person, p = P(k);
+  const lists = { said: R.filter((r) => r.by === k), told: R.filter((r) => r.to.includes(k)), owes: R.filter((r) => r.st === "open" && debtor(r) === k), owed: R.filter((r) => r.st === "open" && creditor(r) === k) };
+  const names = { said: "Said", told: "Was told", owes: "Owes an answer", owed: "Waits for an answer" };
+  const sel = R.find((r) => r.id === state.sel);
+  view.innerHTML = `${NOTE}<div class="filters">${Object.keys(PEOPLE).map((x) => `<button class="chip" data-pick="${x}" aria-pressed="${x === k}">${esc(P(x).name)}</button>`).join("")}</div>
+    <header style="border-left: 4px solid var(${SIDES[p.side].c}); padding-left: 12px"><h1>${esc(p.name)}</h1><p class="sub">${SIDES[p.side].name}. ${esc(p.role)}. Sources: ${esc(p.via)}.</p></header>
+    <div class="tabs" role="tablist">${Object.keys(lists).map((t) => `<button class="tab" role="tab" data-tab="${t}" aria-selected="${state.tab === t}">${names[t]} (${lists[t].length})</button>`).join("")}</div>
+    <div class="split ${sel ? "has-detail" : ""}"><div>${lists[state.tab].map(card).join("") || `<p class="empty">Nothing in this list for ${esc(p.name)}.</p>`}</div>${sel ? detail(sel) : ""}</div>`;
+}
+function render() {
+  const route = ["timeline", "people"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
+  document.querySelectorAll("[data-nav]").forEach((a) => a.setAttribute("aria-current", a.dataset.nav === route ? "page" : "false"));
+  ({ overview, timeline, people })[route]();
+}
+function go(route) { if (location.hash.slice(1) === route) render(); else location.hash = route; }
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-rec],[data-person],[data-topic],[data-open],[data-f],[data-close],[data-pick],[data-tab]");
+  if (!el) return;
+  const d = el.dataset;
+  if (d.rec) { state.sel = +d.rec; render(); }
+  else if (d.person) { state.person = d.person; state.tab = "said"; state.sel = null; go("people"); }
+  else if (d.pick) { state.person = d.pick; state.sel = null; render(); }
+  else if (d.tab) { state.tab = d.tab; state.sel = null; render(); }
+  else if (d.topic) { Object.assign(state, { topic: d.topic, side: "", kind: "", sel: null }); go("timeline"); }
+  else if (d.open) { Object.assign(state, { topic: "", side: "", kind: "", sel: +d.open }); go("timeline"); }
+  else if (d.f) { state[d.f] = d.v; render(); }
+  else if ("close" in d) { state.sel = null; render(); }
+});
+window.addEventListener("hashchange", () => { state.sel = state.sel; render(); window.scrollTo(0, 0); });
+render();
+</script>
+
+</body></html>

@@ -1,0 +1,109 @@
+/*
+ * Colour, font, and shape variables of the design package (ADR-0026).
+ *
+ * The names and the values come from the corpus UI mock in
+ * docs/mock/corpus-ui-mock.html. Changes against the mock:
+ * - --warn (light) is #935a0a, not #a8660b: #a8660b measured 4.28:1 on --bg.
+ * - --side-b (light) is #9c5515, not #b4621a: #b4621a measured 3.91:1 on
+ *   --side-b-soft.
+ * - --ok-soft, --warn-soft, --bad-soft are new tints for status pills.
+ * - --mono is JetBrains Mono, not IBM Plex Mono.
+ * - --r-sm (6 px) names the radius the mock writes as a literal on small
+ *   controls.
+ *
+ * Dark mode: the operating system setting applies unless the root element has
+ * data-theme="light" or data-theme="dark" (ADR-0026 decision 5). The dark
+ * block exists twice, once for each way in. test/tokens.test.ts fails when the
+ * two copies differ.
+ */
+
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --line: #dfe4ec;
+  --fg: #18212f;
+  --muted: #5b6678;
+  --accent: #1f5fae;
+  --accent-soft: #e4eefb;
+  --side-a: #1f6fb5;
+  --side-a-soft: #e2f0fb;
+  --side-b: #9c5515;
+  --side-b-soft: #fbeedd;
+  --side-i: #6b4fa8;
+  --side-i-soft: #eee9f8;
+  --side-s: #5b6678;
+  --side-s-soft: #e9edf2;
+  --ok: #1d7a4d;
+  --ok-soft: #e3f3ea;
+  --warn: #935a0a;
+  --warn-soft: #fbeedd;
+  --bad: #b3312b;
+  --bad-soft: #fbe6e4;
+  --mark: #ffe58a;
+  --mark-fg: #18212f;
+  --scrim: rgb(17 22 30 / 45%);
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --r: 8px;
+  --r-sm: 6px;
+  --rail-width: 208px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161e;
+    --surface: #19202b;
+    --line: #2b3545;
+    --fg: #e8edf4;
+    --muted: #9aa6b8;
+    --accent: #7db4f2;
+    --accent-soft: #1d2f47;
+    --side-a: #6db3ee;
+    --side-a-soft: #17304a;
+    --side-b: #e7a15a;
+    --side-b-soft: #3d2a15;
+    --side-i: #b39be6;
+    --side-i-soft: #2b2444;
+    --side-s: #9aa6b8;
+    --side-s-soft: #252e3b;
+    --ok: #5fc592;
+    --ok-soft: #16342a;
+    --warn: #e3ad52;
+    --warn-soft: #3d2a15;
+    --bad: #ef7f78;
+    --bad-soft: #3f1f1e;
+    --mark: #6b5a12;
+    --mark-fg: #fff6cf;
+    --scrim: rgb(0 0 0 / 60%);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #11161e;
+  --surface: #19202b;
+  --line: #2b3545;
+  --fg: #e8edf4;
+  --muted: #9aa6b8;
+  --accent: #7db4f2;
+  --accent-soft: #1d2f47;
+  --side-a: #6db3ee;
+  --side-a-soft: #17304a;
+  --side-b: #e7a15a;
+  --side-b-soft: #3d2a15;
+  --side-i: #b39be6;
+  --side-i-soft: #2b2444;
+  --side-s: #9aa6b8;
+  --side-s-soft: #252e3b;
+  --ok: #5fc592;
+  --ok-soft: #16342a;
+  --warn: #e3ad52;
+  --warn-soft: #3d2a15;
+  --bad: #ef7f78;
+  --bad-soft: #3f1f1e;
+  --mark: #6b5a12;
+  --mark-fg: #fff6cf;
+  --scrim: rgb(0 0 0 / 60%);
+  color-scheme: dark;
+}
