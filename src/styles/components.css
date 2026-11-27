@@ -1,0 +1,577 @@
+/*
+ * Styles of the components in src/components. Every class starts with "ui-",
+ * so that a view of OrgMe that still uses the tokens of ADR-0010 can sit
+ * beside a moved view without a clash (ADR-0026 decision 9).
+ *
+ * Breakpoints (taken from the /design skill of OrgMe, ADR-0026 decision 3):
+ * - Phone, max-width 700px: the sidebar becomes a drawer, controls are at
+ *   least 40 px high, chip rows scroll sideways.
+ * - Tablet, max-width 900px: the detail panel goes below its list, and grids
+ *   lose columns.
+ * No other width is a breakpoint. test/tokens.test.ts checks this.
+ */
+
+/* Shell: sidebar on the left, one reading column on the right. */
+.ui-shell {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.ui-main {
+  padding-block: 20px 48px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+    max(16px, env(safe-area-inset-right, 0px));
+  min-width: 0;
+}
+
+.ui-wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ui-topbar {
+  display: none;
+}
+
+/* Sidebar */
+.ui-sidebar {
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ui-brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-size: 15px;
+}
+
+.ui-brand small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.ui-navgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-navgroup h2 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 0 0 6px 8px;
+  font-weight: 600;
+}
+
+.ui-nav {
+  display: block;
+  text-decoration: none;
+  color: var(--fg);
+  padding: 7px 8px;
+  border-radius: var(--r-sm);
+}
+
+.ui-nav:hover {
+  background: var(--bg);
+}
+
+.ui-nav[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ui-nav[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ui-sidebar-foot {
+  margin-top: auto;
+}
+
+.ui-scrim {
+  display: none;
+}
+
+/* Page head */
+.ui-sub {
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.ui-section-title {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.ui-note {
+  background: var(--accent-soft);
+  color: var(--fg);
+  border-radius: var(--r);
+  padding: 8px 12px;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Card: the "panel" of the mock. */
+.ui-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 16px;
+  min-width: 0;
+}
+
+.ui-card > * + * {
+  margin-top: 12px;
+}
+
+.ui-card > .ui-section-title + * {
+  margin-top: 0;
+}
+
+.ui-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+/* KPI: one key number in a row of key numbers. */
+.ui-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.ui-kpi b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  display: block;
+}
+
+.ui-kpi span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Badge: the "pill" of the mock. */
+.ui-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--side-s-soft);
+  color: var(--fg);
+}
+
+.ui-badge--ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.ui-badge--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ui-badge--bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.ui-badge--accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ui-badge--outline-bad {
+  background: transparent;
+  color: var(--bad);
+  border: 1px solid var(--bad);
+}
+
+/* Btn */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  font-weight: 500;
+  padding: 6px 12px;
+}
+
+.ui-btn--sm {
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+.ui-btn--primary {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.ui-btn--secondary {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.ui-btn--ghost {
+  background: none;
+  color: var(--accent);
+}
+
+.ui-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Chip: a filter button that is on or off. */
+.ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ui-chips-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.ui-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+.ui-chip[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+/* Tabs */
+.ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.ui-tab[aria-selected="true"] {
+  color: var(--fg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+/* List with a detail panel beside it. */
+.ui-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ui-split--detail {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+}
+
+.ui-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ui-row {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c, var(--accent));
+  border-radius: var(--r);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.ui-row:hover,
+.ui-row[aria-current="true"] {
+  border-color: var(--c, var(--accent));
+  background: var(--csoft, var(--accent-soft));
+}
+
+.ui-row-when {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ui-row-kind {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--c, var(--accent));
+  font-weight: 600;
+  display: block;
+}
+
+.ui-row-title {
+  font-weight: 500;
+}
+
+.ui-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ui-detail {
+  position: sticky;
+  top: 12px;
+}
+
+.ui-detail h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  text-wrap: balance;
+}
+
+.ui-detail-close {
+  float: right;
+}
+
+.ui-dl {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.ui-dl dt {
+  color: var(--muted);
+}
+
+.ui-dl dd {
+  margin: 0;
+}
+
+.ui-source {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+}
+
+/* Empty state and error state (ADR-0026 decision 8). */
+.ui-empty {
+  color: var(--muted);
+  padding: 16px 0;
+}
+
+.ui-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  background: var(--bad-soft);
+  color: var(--fg);
+  border: 1px solid var(--bad);
+  border-radius: var(--r);
+  padding: 10px 12px;
+}
+
+/* Modal */
+.ui-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.ui-modal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 20px;
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+
+.ui-modal h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.ui-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Theme switch */
+.ui-theme-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.ui-theme-switch button {
+  background: var(--surface);
+  border: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ui-theme-switch button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ui-scroll {
+  overflow-x: auto;
+}
+
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Tablet: fewer columns, the detail panel goes below the list. */
+@media (max-width: 900px) {
+  .ui-split--detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-detail {
+    position: static;
+  }
+
+  .ui-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phone: the sidebar is a drawer, controls are 40 px high or more. */
+@media (max-width: 700px) {
+  .ui-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .ui-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(280px, 85vw);
+    z-index: 40;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .ui-sidebar--open {
+    transform: none;
+  }
+
+  .ui-scrim--open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: var(--scrim);
+    z-index: 30;
+  }
+
+  .ui-nav,
+  .ui-btn,
+  .ui-chip,
+  .ui-tab,
+  .ui-theme-switch button {
+    min-height: 40px;
+  }
+
+  .ui-nav {
+    padding-block: 10px;
+  }
+
+  .ui-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .ui-chip {
+    flex: none;
+  }
+
+  .ui-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-sidebar {
+    transition: none;
+  }
+}
