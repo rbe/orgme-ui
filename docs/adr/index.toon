@@ -1,0 +1,2 @@
+adr_index[1]{id,status,title,adrs,skills,roadmap}:
+  ADR-0001,Accepted,The design package follows the corpus UI mock and ships as a Git tag,,r-node;r-ux-ui-design;r-develop;r-review,
