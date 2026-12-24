@@ -36,6 +36,7 @@
 #   FORMAT_CMD       the one formatter. The language skill names the tool
 #   FORMAT_FIX_CMD   the same formatter in write mode, for make format-fix
 #   LINT_CMD         the one linter. The language skill names the tool
+#   HOST_TARGETS     the targets that run a tool on the host. Default empty
 #   INTEGRATION_CMD  the one integration entry
 #   COVERAGE_CMD     writes build/coverage/diff.md and the map test-changed reads
 #   TEST_CHANGED_CMD tests that cover the diff, selected from that map
@@ -53,10 +54,10 @@ PROJECT_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 include $(PROJECT_MK_DIR)help.mk
 include $(PROJECT_MK_DIR)podman-python.mk
 include $(PROJECT_MK_DIR)tools.mk
+include $(PROJECT_MK_DIR)tool-image.mk
 include $(PROJECT_MK_DIR)doctor.mk
 include $(PROJECT_MK_DIR)deps-token.mk
 include $(PROJECT_MK_DIR)skills.mk
-include $(PROJECT_MK_DIR)old-board.mk
 include $(PROJECT_MK_DIR)test-changed.mk
 include $(PROJECT_MK_DIR)check-docs.mk
 -include .claude/skills/r-project-report/report.mk
@@ -80,7 +81,6 @@ help: ## Show the targets
 include $(PROJECT_MK_DIR)contract.mk
 
 -include .claude/skills/r-record/index.mk
--include .claude/skills/r-migrate-docs/migrate.mk
 -include .claude/skills/r-board-merge-report/merge-report.mk
 
 # After the fragments this file includes. A fragment must not replace it.

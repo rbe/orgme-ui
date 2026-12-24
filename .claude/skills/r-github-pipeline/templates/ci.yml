@@ -1,22 +1,37 @@
 # One pipeline for any language. Delivery is the container image.
-# Jobs: setup, then build and test beside each other, then
-# publish-container (needs build and test), then report.
-# Blocks between "keep" and "end" comment lines are optional: keep a
-# block or delete it with both of its comment lines. With every optional
-# block deleted, this file is the plain image pipeline. Node keeps the
-# Node blocks. A Gradle project keeps the Gradle blocks: setup restores
-# and saves the Gradle cache, and build and test only restore it.
-# A Gradle project that publishes a GitHub release with the
-# JAR keeps the Release blocks, and the JAR blocks if the image is built
-# from the tested JAR. With the JAR blocks deleted, build hands the image
-# tar to publish-container.
-# There is no docs job. A repository that renders docs adds a docs job
-# that runs `make docs`, the docs target, and its own renderer.
+# Jobs: setup, then build and test (and docs) beside each other, then
+# publish-container (needs build and test), then report. The job
+# skills-update stands apart: it runs on a schedule, needs no other job,
+# and is not in the needs of report.
+# This file is the same in every project: .github/workflows/ci.yml is a
+# copy of it, and make workflow-sync writes the copy. A step or a job that
+# only some projects need has a condition that reads the project:
+# - Dependencies: setup uploads build/deps when make setup wrote it, for
+#   example for Node or Python, and the jobs after it download it.
+# - Gradle: with a gradlew, setup restores and saves the Gradle cache, and
+#   build and test only restore it.
+# - Tool image: with tools/Containerfile, setup builds the image and saves
+#   its tar, and build and test load that tar.
+# - Docs: with RENDER_DOCS = 1 in the Makefile, the docs job runs make docs
+#   beside build and test and uploads build/docs.
+# The image holds the tested build output, not a second build of the
+# source. make build writes that output to build/dist, such as a JAR or a
+# binary for each platform. build uploads build/dist, and publish-container
+# builds the image from it. Without build/dist, the image copies files of
+# the repository, and build uploads nothing.
+# There is no release job: delivery is the container image.
+# skills-update runs make skills-update-ci every night and on
+# workflow_dispatch with the job skills-update. It keeps the pin of
+# rbe/ralfskills in apm.yml on the newest tag. references/workflow.md of
+# r-github-pipeline states its rules and SKILLS_TOKEN.
 # publish-container runs when workflow_dispatch selects it: a human
 # starts it, so a large image stays inside the GitHub quotas. It runs on
 # a push to the default branch only when the repository variable
 # AUTO_PUBLISH is true. A tag push does not start a run; after tagging
 # vX.Y.Z, dispatch publish-container. Any other branch skips it.
+# build uploads build/dist only for a run that publishes, with the same
+# condition. Any other run uploads nothing, so a push stores no build
+# output in the Actions artifacts.
 # A default-branch publish tags <X.Y.Z>-<run> and latest, then keeps that
 # run and the next-lower run on the same line. A manual publish from any
 # other ref tags the version only: it does not move latest and cleanup
@@ -31,16 +46,15 @@
 # workflow calls make; it does not define the contract. Every step is
 # checkout, an artifact upload or download, a Gradle cache restore or
 # save, or make. The language runs
-# inside the targets, in Podman. Replace OWNER and NAME.
-# The name publish-github stays in the contains() lists of build and
-# test. Without the Release blocks no job has that name, so the name
-# never matches.
+# inside the targets, in Podman.
 
 name: CI
 
 on:
   push:
     branches: ["**"]
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
     inputs:
       job:
@@ -51,38 +65,42 @@ on:
           - setup
           - build
           - test
+          - docs
           - publish-container
-          # Release: keep when the project publishes a GitHub release.
-          - publish-github
-          # End of Release.
           - report
+          - skills-update
 
+# The update of the skills has its own group, so a scheduled run on the
+# default branch and a push run on the default branch never wait for or
+# replace each other.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.job == 'skills-update') && 'skills-update' || 'ci' }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/OWNER/NAME
   SDLC_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-  # Node: keep for a Node project.
-  NODE_VERSION: "24"
-  # End of Node.
-  # Gradle: keep for a Gradle project. An empty repository variable
-  # MAVEN_MIRROR keeps Maven Central (r-jvm).
+  # An empty repository variable MAVEN_MIRROR keeps Maven Central (r-jvm).
   MAVEN_MIRROR: ${{ vars.MAVEN_MIRROR }}
-  # End of Gradle.
+  # The tar of the tool image. A project with tools/Containerfile gets the
+  # image from the Actions cache: tool-image.mk loads this file when it
+  # exists and saves the image there after a build. Without that
+  # Containerfile nothing reads it.
+  TOOL_IMAGE_TAR: /home/runner/.cache/ralfskills/tool-image.tar
 
 jobs:
   setup:
+    if: github.event_name != 'schedule' && inputs.job != 'skills-update'
     runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: write
     outputs:
       board-only: ${{ steps.scope.outputs.board-only }}
+      docs: ${{ steps.scope.outputs.docs }}
+      tool-image: ${{ steps.tool-image-sum.outputs.sum }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,15 +109,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: make cleanup-actions-artifacts
-      - name: Skip setup, build, and test for a push of board files only
+      # Prints board-only=true for a push of board files only, so setup,
+      # build, and test skip. Prints docs=true when the project renders docs.
+      - name: Read which jobs this run needs
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           CI_BEFORE: ${{ github.event.before }}
         run: make ci-scope
-      # Gradle: keep for a Gradle project. setup fills the Gradle cache.
+      - name: Name the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
+      - name: Restore the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
+        id: tool-image
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       - name: Restore the Gradle cache
-        if: steps.scope.outputs.board-only != 'true'
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('gradlew') != ''
         id: gradle-cache
         uses: actions/cache/restore@v6
         with:
@@ -108,32 +138,36 @@ jobs:
             ~/.gradle/projects/*/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-${{ runner.os }}-
-      # End of Gradle.
       # DEPS_TOKEN reads private git dependencies (r-project-setup). An
       # absent repository secret is empty and changes nothing.
       - if: steps.scope.outputs.board-only != 'true'
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
         run: make setup
-      # Gradle: keep for a Gradle project. Only setup saves the cache.
+      # Only setup saves the cache.
       - name: Save the Gradle cache
-        if: steps.scope.outputs.board-only != 'true' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('gradlew') != '' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
             ~/.gradle/projects/*/caches
             ~/.gradle/projects/*/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
-      # End of Gradle.
-      # Node: keep for a Node project. make setup packs the dependencies.
+      # make setup builds the tool image and writes TOOL_IMAGE_TAR. A cache
+      # that missed is saved once, so build and test only load it.
+      - name: Save the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != '' && steps.tool-image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: ${{ steps.tool-image.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
-        if: steps.scope.outputs.board-only != 'true'
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('build/deps/**') != ''
         with:
           name: deps
-          path: build/deps/node_modules.tar
+          path: build/deps/
           if-no-files-found: error
           retention-days: 1
-      # End of Node.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -146,18 +180,24 @@ jobs:
 
   build:
     needs: setup
-    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["build","publish-container","publish-github","report"]'), inputs.job)
+    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["build","publish-container","report"]'), inputs.job)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      # Node: keep for a Node project.
+      # pattern, not name: a project without build/deps uploaded no artifact.
       - uses: actions/download-artifact@v8
         with:
-          name: deps
+          pattern: deps
+          merge-multiple: true
           path: build/deps
-      # End of Node.
-      # Gradle: keep for a Gradle project.
+      - name: Restore the tool image
+        if: needs.setup.outputs.tool-image != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: tool-image-${{ runner.os }}-${{ needs.setup.outputs.tool-image }}
       - name: Restore the Gradle cache
+        if: hashFiles('gradlew') != ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -165,29 +205,17 @@ jobs:
             ~/.gradle/projects/*/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-${{ runner.os }}-
-      # End of Gradle.
       - run: make build
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
-      # Image: keep when publish-container pushes the image tar of make build.
-      # Delete it when the JAR blocks stay.
       - uses: actions/upload-artifact@v7
+        if: >-
+          ((github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.AUTO_PUBLISH == 'true') ||
+          inputs.job == 'publish-container') && hashFiles('build/dist/**') != ''
         with:
-          name: image
-          path: build/image
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
-      # End of Image.
-      # JAR: keep when publish builds the image from the tested JAR.
-      # Delete it when the Image block stays.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: jar
+          name: dist
           path: build/dist
-          if-no-files-found: error
           retention-days: 1
-      # End of JAR.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -200,20 +228,26 @@ jobs:
 
   test:
     needs: setup
-    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["test","publish-container","publish-github","report"]'), inputs.job)
+    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["test","publish-container","report"]'), inputs.job)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # Node: keep for a Node project.
+      # pattern, not name: a project without build/deps uploaded no artifact.
       - uses: actions/download-artifact@v8
         with:
-          name: deps
+          pattern: deps
+          merge-multiple: true
           path: build/deps
-      # End of Node.
-      # Gradle: keep for a Gradle project.
+      - name: Restore the tool image
+        if: needs.setup.outputs.tool-image != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: tool-image-${{ runner.os }}-${{ needs.setup.outputs.tool-image }}
       - name: Restore the Gradle cache
+        if: hashFiles('gradlew') != ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -221,7 +255,6 @@ jobs:
             ~/.gradle/projects/*/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-${{ runner.os }}-
-      # End of Gradle.
       - run: make editorconfig
       - run: make format
       - run: make lint
@@ -238,6 +271,42 @@ jobs:
             build/test-results
             build/coverage
             build/reports
+            **/build/test-results
+            **/build/reports
+            !apm_modules/**
+            !node_modules/**
+            !.claude/**
+          if-no-files-found: ignore
+          retention-days: 1
+
+  docs:
+    needs: setup
+    if: >-
+      needs.setup.outputs.docs == 'true' &&
+      ((github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["docs","report"]'), inputs.job))
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      # pattern, not name: a project without build/deps uploaded no artifact.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: deps
+          merge-multiple: true
+          path: build/deps
+      - run: make docs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs
+          path: build/docs
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-docs
+          path: |
+            build/logs
+            build/summaries
           if-no-files-found: ignore
           retention-days: 1
 
@@ -255,18 +324,12 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-      # Image: keep with the Image block of the build job.
+      # pattern, not name: a build without build/dist uploaded no artifact.
       - uses: actions/download-artifact@v8
         with:
-          name: image
-          path: build/image
-      # End of Image.
-      # JAR: keep with the JAR block of the build job.
-      - uses: actions/download-artifact@v8
-        with:
-          name: jar
+          pattern: dist
+          merge-multiple: true
           path: build/dist
-      # End of JAR.
       - run: make login
         env:
           REGISTRY_USER: ${{ github.actor }}
@@ -288,53 +351,34 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  # Release: keep when the project publishes a GitHub release. It needs
-  # the JAR block of the build job, or another file in build/dist.
-  publish-github:
-    needs: [build, test]
-    if: >-
-      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.AUTO_PUBLISH == 'true') ||
-      inputs.job == 'publish-github'
+  # The nightly update of the skills. It needs no other job, and report
+  # does not wait for it. make skills-update-ci reads the pull requests
+  # and pushes a branch, so it needs the permissions below.
+  skills-update:
+    if: github.event_name == 'schedule' || inputs.job == 'skills-update'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - uses: actions/download-artifact@v8
-        with:
-          name: jar
-          path: build/dist
-      - run: make publish-github
+          token: ${{ secrets.SKILLS_TOKEN || github.token }}
+      - run: make skills-update-ci
         env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-      - run: make cleanup-github-releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: report-publish-github
-          path: |
-            build/logs
-            build/summaries
-          if-no-files-found: ignore
-          retention-days: 1
-  # End of Release.
+          GH_TOKEN: ${{ secrets.SKILLS_TOKEN || github.token }}
+          SKILLS_TOKEN_SET: ${{ secrets.SKILLS_TOKEN != '' }}
 
   report:
     needs:
       - setup
       - build
       - test
+      - docs
       - publish-container
-      # Release: keep when the project publishes a GitHub release.
-      - publish-github
-      # End of Release.
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && inputs.job != 'skills-update' }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -346,13 +390,7 @@ jobs:
       - run: make report
         env:
           DISPATCH_JOB: ${{ inputs.job }}
-          JOB_RESULT_SETUP: ${{ needs.setup.result }}
-          JOB_RESULT_BUILD: ${{ needs.build.result }}
-          JOB_RESULT_TEST: ${{ needs.test.result }}
-          JOB_RESULT_PUBLISH_CONTAINER: ${{ needs.publish-container.result }}
-          # Release: keep when the project publishes a GitHub release.
-          JOB_RESULT_PUBLISH_GITHUB: ${{ needs.publish-github.result }}
-          # End of Release.
+          NEEDS: ${{ toJSON(needs) }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -360,3 +398,35 @@ jobs:
           path: build/report
           if-no-files-found: error
           retention-days: 14
+
+  # The merge of a RalfSkills update pull request at the end of its own
+  # CI run, and the only place that merges it. It runs only on a branch
+  # ralfskills-vX.Y.Z, after report passed. It needs every job before it,
+  # because make skills-merge-ci reads their results from JOB_RESULTS.
+  # !cancelled() is needed: without a status function, GitHub adds
+  # success(), which is false when a job before report was skipped, such
+  # as publish-container.
+  skills-merge:
+    needs:
+      - setup
+      - build
+      - test
+      - docs
+      - publish-container
+      - report
+    if: >-
+      !cancelled() && startsWith(github.ref_name, 'ralfskills-v') && needs.report.result == 'success' &&
+      (github.event_name == 'push' || inputs.job == 'report')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: make skills-merge-ci
+        env:
+          GH_TOKEN: ${{ secrets.SKILLS_TOKEN || github.token }}
+          SKILLS_TOKEN_SET: ${{ secrets.SKILLS_TOKEN != '' }}
+          SKILLS_AUTO_MERGE: ${{ vars.SKILLS_AUTO_MERGE }}
+          JOB_RESULTS: ${{ join(needs.*.result, ' ') }}

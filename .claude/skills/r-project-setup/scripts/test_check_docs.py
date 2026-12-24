@@ -154,6 +154,11 @@ class CheckDocsTest(unittest.TestCase):
         text = "Run `make ci-status` and `make wrapper`.\n"
         self.assertEqual(self.errors(text), [])
 
+    def test_a_project_without_the_pipeline_skill_names_no_pipeline_target(self):
+        """id: R-111"""
+        text = "Run `make check-tag TAG=v1.0.0`, then `git tag v1.0.0`.\n"
+        self.assertEqual(self.errors(text), [])
+
     def test_a_target_of_an_installed_optional_skill_must_exist(self):
         """id: R-111"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -195,7 +200,7 @@ class CheckDocsTest(unittest.TestCase):
             "r-python": ("python-tooling",),
             "r-shell": ("shell-tooling",),
             "r-go": ("go", "go-tooling"),
-            "r-jvm": ("wrapper", "jvm-tooling", "podman-socket"),
+            "r-jvm": ("wrapper", "jvm-tooling"),
         }
         found = []
         for path in sorted((ROOT / "skills").glob("r-*/**/*.md")):

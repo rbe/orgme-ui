@@ -39,22 +39,8 @@ INTEGRATION_CMD = true
 FORMAT_CMD = $(SHFMT) -d $(SHELL_FILES) $(SHELL_TESTS)
 FORMAT_FIX_CMD = $(SHFMT) -w $(SHELL_FILES) $(SHELL_TESTS)
 LINT_CMD = $(SHELLCHECK) -x $(SHELL_FILES)
-# kcov runs one bats file at a time, so the map knows which script each
-# file ran. kcov traces only the scripts under the project root, and not
-# the tests, the build, or the installed skills.
-COVERAGE_CMD = set -eu; \
-	rm -rf build/coverage/kcov; mkdir -p build/coverage/kcov; \
-	for file in $$(find $(SHELL_TESTS) -name '*.bats' | sort); do \
-	  $(KCOV) --include-path=$(KCOV_ROOT) \
-	    --exclude-path=$(KCOV_ROOT)/$(SHELL_TESTS),$(KCOV_ROOT)/build,$(KCOV_ROOT)/.claude \
-	    "build/coverage/kcov/$$(printf '%s' "$$file" | tr / _)" $(KCOV_BATS) "$$file"; \
-	done; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/shell_cover_map.py; \
-	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
-TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/changed_tests.py --print) || exit 1; \
-	chosen=$$(printf '%s' "$$chosen" | tr '\n' ' '); \
-	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
-	else printf 'test-changed: %s\n' "$$chosen"; $(BATS) $$chosen; fi
+COVERAGE_CMD = $(SHELL_COVERAGE)
+TEST_CHANGED_RUNNER = $(BATS)
 
 include .claude/skills/r-project-setup/project.mk
 include .claude/skills/r-shell/shell.mk
