@@ -23,7 +23,15 @@ TEST_CMD ?=
 FORMAT_CMD ?=
 FORMAT_FIX_CMD ?=
 LINT_CMD ?=
+# HOST_TARGETS names the targets of the project that run a tool on the
+# host, because a container cannot reach what they need. The help text of
+# each one starts with "Host: ", and no CI job runs one. lint checks this.
+# Empty, it checks nothing.
+HOST_TARGETS ?=
 INTEGRATION_CMD ?=
+# POD_TESTS is the pod test of container.mk of r-github-pipeline. It is
+# empty unless the project sets POD_TEST_CMD before the include.
+POD_TESTS ?=
 COVERAGE_CMD ?=
 RENDER_DOCS ?=
 PUBLISH_IMAGE ?=
@@ -36,87 +44,149 @@ DOCS_SOURCE ?= docs
 DOCS_OUT ?= build/docs
 DOCS_OPTIONS ?=
 
-.PHONY: setup build test project-report editorconfig format format-fix lint integration coverage gates gates-check git-hooks
+.PHONY: setup build test project-report project-gaps editorconfig format format-fix lint integration coverage gates gates-check git-hooks
+.PHONY: _contract-setup _contract-build _contract-test _contract-editorconfig _contract-format _contract-format-fix _contract-lint _contract-integration _contract-coverage
 
+# Each target that an agent runs writes all its output to
+# build/logs/<target>.log. With LOG_QUIET=1, the default outside CI, the
+# terminal shows one line when the target passes, and the last LOG_TAIL
+# lines of the log when it fails. An agent then reads the log with grep or
+# cat only when it needs more. CI sets CI, so LOG_QUIET is 0 there: the
+# output goes to the terminal and to the log, and the job log stays complete.
+# LOG_QUIET=0 on the command line shows all output on this machine too.
+LOG_QUIET ?= $(if $(value CI),0,1)
+LOG_TAIL ?= 40
+
+# $(call LOG_RUN_STATUS,name,goal) runs the internal target goal and sets
+# the shell variable st to its exit code. A goal that runs inside another
+# logged goal writes to the log of the outer goal, so nested calls run the
+# goal without a log. A dry run (make -n) passes the dry run to goal through
+# $(MAKE), so it prints the commands of goal, runs none, and writes no log.
+LOG_DRY_RUN = $(findstring n,$(firstword -$(MAKEFLAGS)))
+LOG_RUN_STATUS = $(if $(LOG_DRY_RUN),$(MAKE) --no-print-directory $(2); st=$$?,$(call LOG_RUN_LOGGED,$(1),$(2)))
+
+# After the run it writes build/summaries/<name>.md: the status, the time,
+# and the log. The report of r-github-pipeline collects these files. A
+# command that writes more facts to that file, such as the coverage in
+# percent, keeps them: they follow the status. Their first heading goes.
+define LOG_RUN_LOGGED
+mkdir -p build/logs build/summaries; \
+log=build/logs/$(1).log; \
+if [ -n "$${RALFSKILLS_LOG:-}" ]; then \
+  $(THIS_MAKE) --no-print-directory $(2); st=$$?; \
+else \
+  summary=build/summaries/$(1).md; rm -f "$$summary"; start=$$(date +%s); \
+  if [ "$(LOG_QUIET)" = 1 ]; then \
+    RALFSKILLS_LOG="$$log" $(THIS_MAKE) --no-print-directory $(2) > "$$log" 2>&1; st=$$?; \
+  else \
+    { RALFSKILLS_LOG="$$log" $(THIS_MAKE) --no-print-directory $(2); echo $$? > "$$log.status"; } 2>&1 | tee "$$log"; \
+    st=$$(cat "$$log.status"); rm -f "$$log.status"; \
+  fi; \
+  secs=$$(( $$(date +%s) - start )); lines=$$(wc -l < "$$log" | tr -d ' '); \
+  if [ "$$st" -eq 0 ]; then word=passed; else word="failed with exit $$st"; fi; \
+  facts=$$(sed '1{/^[#] /d;}' "$$summary" 2>/dev/null || true); \
+  mkdir -p build/summaries; \
+  printf '\043 %s\n\nStatus: %s after %s s. Log: %s (%s lines).\n%s\n' '$(1)' "$$word" "$$secs" "$$log" "$$lines" "$$facts" > "$$summary"; \
+  if [ "$(LOG_QUIET)" != 1 ]; then :; \
+  elif [ "$$st" -eq 0 ]; then \
+    printf '%s: passed in %s s. Log: %s (%s lines).\n' '$(1)' "$$secs" "$$log" "$$lines"; \
+  else \
+    printf '%s: failed with exit %s after %s s. Log: %s (%s lines). The last %s lines:\n' '$(1)' "$$st" "$$secs" "$$log" "$$lines" '$(LOG_TAIL)' >&2; \
+    tail -n $(LOG_TAIL) "$$log" >&2; \
+  fi; \
+fi
+endef
+
+# $(call LOG_RUN,name,goal) runs goal as LOG_RUN_STATUS says and exits
+# with its code.
+define LOG_RUN
+$(call LOG_RUN_STATUS,$(1),$(2)); \
+exit $$st
+endef
+
+# $(call CONTRACT_CMD,target,VARIABLE,hint) is the command of the project,
+# the value of VARIABLE. An empty VARIABLE fails the target with the name of
+# the variable and the hint. The hint holds no comma.
+CONTRACT_CMD = $(if $(strip $(value $(2))),$($(2)),@printf '%s\n' "$(1): stub. Set $(2) before the include. $(3)" >&2; exit 1)
+
+# Each target of the contract that runs a project tool first runs
+# $(TOOL_IMAGE_ENSURE) of tool-image.mk, which builds the tool image of the
+# project when tools/Containerfile exists and does nothing otherwise.
+#
 # The project stub. doctor.mk makes doctor the first prerequisite of
 # setup. setup installs no tool on the host: every tool is a Podman
 # image behind a target.
 # help-group: Gates
 setup: ## Resolve dependencies
-ifeq ($(strip $(value SETUP_CMD)),)
-	@printf '%s\n' "setup: stub. Set SETUP_CMD before the include. Resolve this project's dependencies." >&2
-	@exit 1
-else
-	$(SETUP_CMD)
-endif
+	+@$(call LOG_RUN,setup,_contract-setup)
 
-# Stub. The project sets BUILD_CMD. Empty fails the target.
+_contract-setup:
+	@$(TOOL_IMAGE_ENSURE)
+	$(call CONTRACT_CMD,setup,SETUP_CMD,Resolve this project's dependencies.)
+
 build: ## Produce the artifact
-ifeq ($(strip $(value BUILD_CMD)),)
-	@printf '%s\n' "build: stub. Set BUILD_CMD before the include. Produce this project's artifact." >&2
-	@exit 1
-else
-	$(BUILD_CMD)
-endif
+	+@$(call LOG_RUN,build,_contract-build)
 
-# Stub. The project sets TEST_CMD. Empty fails the target.
+_contract-build:
+	@$(TOOL_IMAGE_ENSURE)
+	$(call CONTRACT_CMD,build,BUILD_CMD,Produce this project's artifact.)
+
 # test is the unit tests. integration is the one integration entry.
 test: ## Run the unit tests
-ifeq ($(strip $(value TEST_CMD)),)
-	@printf '%s\n' "test: stub. Set TEST_CMD before the include. Run this project's unit tests." >&2
-	@exit 1
-else
-	$(TEST_CMD)
-endif
+	+@$(call LOG_RUN,test,_contract-test)
+
+_contract-test:
+	@$(TOOL_IMAGE_ENSURE)
+	$(call CONTRACT_CMD,test,TEST_CMD,Run this project's unit tests.)
 
 editorconfig: ## Check files against .editorconfig
+	+@$(call LOG_RUN,editorconfig,_contract-editorconfig)
+
+_contract-editorconfig:
 	$(EDITORCONFIG)
 
 format: ## Check the files with the one formatter
-ifeq ($(strip $(value FORMAT_CMD)),)
-	@printf '%s\n' "format: stub. Set FORMAT_CMD before the include. One existing formatter." >&2
-	@exit 1
-else
-	$(FORMAT_CMD)
-endif
+	+@$(call LOG_RUN,format,_contract-format)
+
+_contract-format:
+	@$(TOOL_IMAGE_ENSURE)
+	$(call CONTRACT_CMD,format,FORMAT_CMD,One existing formatter.)
 
 # format checks and changes nothing. format-fix rewrites the files.
 format-fix: ## Rewrite the files with the one formatter
-ifeq ($(strip $(value FORMAT_FIX_CMD)),)
-	@printf '%s\n' "format-fix: stub. Set FORMAT_FIX_CMD before the include. The formatter of format, in write mode." >&2
-	@exit 1
-else
-	$(FORMAT_FIX_CMD)
-endif
+	+@$(call LOG_RUN,format-fix,_contract-format-fix)
+
+_contract-format-fix:
+	@$(TOOL_IMAGE_ENSURE)
+	$(call CONTRACT_CMD,format-fix,FORMAT_FIX_CMD,The formatter of format in write mode.)
 
 lint: ## Run the one linter
-ifeq ($(strip $(value LINT_CMD)),)
-	@printf '%s\n' "lint: stub. Set LINT_CMD before the include. One existing linter." >&2
-	@exit 1
-else
-	$(LINT_CMD)
-endif
+	+@$(call LOG_RUN,lint,_contract-lint)
+
+_contract-lint:
+	@$(TOOL_IMAGE_ENSURE)
+	$(if $(strip $(HOST_TARGETS)),@sh $(CONTRACT_DIR)/scripts/host-targets.sh "$(strip $(HOST_TARGETS))" $(MAKEFILE_LIST))
+	$(call CONTRACT_CMD,lint,LINT_CMD,One existing linter.)
 
 integration: ## Run the one integration entry
-ifeq ($(strip $(value INTEGRATION_CMD)),)
-	@printf '%s\n' "integration: stub. Set INTEGRATION_CMD before the include. One integration entry." >&2
-	@exit 1
-else
-	$(INTEGRATION_CMD)
-endif
+	+@$(call LOG_RUN,integration,_contract-integration)
+
+_contract-integration:
+	@$(TOOL_IMAGE_ENSURE)
+	$(if $(strip $(value POD_TEST_CMD)),$(INTEGRATION_CMD),$(call CONTRACT_CMD,integration,INTEGRATION_CMD,One integration entry.))
+	$(POD_TESTS)
 
 # The recipe writes build/change.diff with CHANGE_DIFF of tools.mk,
 # then COVERAGE_CMD writes build/coverage/diff.md. diff-cover is DIFF_COVER.
 coverage: ## Report the lines this change touched
-ifeq ($(strip $(value COVERAGE_CMD)),)
-	@printf '%s\n' "coverage: stub. Set COVERAGE_CMD before the include. Write build/coverage/diff.md for the lines this change touched." >&2
-	@exit 1
-else
+	+@$(call LOG_RUN,coverage,_contract-coverage)
+
+_contract-coverage:
+	@$(TOOL_IMAGE_ENSURE)
 	mkdir -p build/coverage
 	rm -f build/coverage/diff.md
 	$(CHANGE_DIFF)
-	$(COVERAGE_CMD)
-endif
+	$(call CONTRACT_CMD,coverage,COVERAGE_CMD,Write build/coverage/diff.md for the lines this change touched.)
 
 # test-changed is test-changed.mk beside this file.
 
@@ -189,6 +259,10 @@ else
 	$(PROJECT_REPORT_CMD) > build/project-report.md.tmp || { rm -f build/project-report.md.tmp; exit 1; }
 	mv build/project-report.md.tmp build/project-report.md
 endif
+
+project-gaps: ## Write only the gap lists of the report
+	@printf '%s\n' "project-gaps: stub. Install r-project-report. It writes build/project-gaps.md." >&2
+	@exit 1
 endif
 
 # Set RENDER_DOCS=1 only when this repository renders docs. A project that

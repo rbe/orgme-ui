@@ -37,14 +37,15 @@ The include is `.claude/skills/r-github-pipeline/sdlc.mk`. A root `sdlc.mk` is o
 | Job ids and `needs` match the graph. `publish-*` needs `build` and `test` | | |
 | Every `run:` step is `make <target>` | | |
 | `publish-*` runs on the dispatch input, or on the default branch only when `vars.AUTO_PUBLISH == 'true'` | | |
+| `build` uploads `image` or `jar` only under the condition of `publish-container` | | |
 | Version comes from a `vMAJOR.MINOR.PATCH` tag via `make version` | | |
 | `make setup`, `make build`, and `make test` each run a recipe after the include | | |
 | `report` is last and has `!cancelled()` | | |
 | Uploads set `retention-days`: 1 for intermediates, 14 for `report` and rendered docs | | |
 | The Makefile includes `.claude/skills/r-github-pipeline/sdlc.mk` before any target and leaves `project.mk` out | | |
 | Runner is `ubuntu-26.04` | | |
-| `docs/pipeline-rules.md`, `Containerfile`, `.containerignore`, `.gitignore`, and `Makefile` are present. The image excludes development files and `data/` | | |
-| Each divergence names the rule, what differs, and why. None is a match | | |
+| `docs/pipeline-rules.md`, the image Containerfile that `IMAGE_PREPARE` copies, `.containerignore`, `.gitignore`, and `Makefile` are present. The image excludes development files and `data/` | | |
+| Each divergence names the rule, what differs, and why. None is a match. A case that the "Allowed" list permits stands under "This repository" and is no divergence | | |
 | No `.ONESHELL`, no Make 4 function, no shell-script wrapper. GNU Make 3.81 | | |
 
 ## Filled in
@@ -59,4 +60,3 @@ Setup mode leaves these recipes and these values.
 | `docs` | | |
 | `login` | | |
 | `publish-container` | | |
-| `publish-github` | | |

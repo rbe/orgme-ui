@@ -25,24 +25,23 @@ PLACEHOLDER_CHARACTERS = "<*{[$"
 # that does not install that skill is not told the target is missing.
 OPTIONAL_SKILL_TARGETS = {
     "r-github-pipeline": {
+        "check-tag",
         "ci",
         "ci-status",
         "image",
         "pull-request",
         "pull-request-merge",
         "publish-container",
-        "publish-github",
         "report",
         "run",
         "version",
     },
     "r-go": {"go", "go-tooling", "run"},
-    "r-jvm": {"jvm-tooling", "podman-socket", "wrapper"},
+    "r-jvm": {"jvm-tooling", "wrapper"},
     "r-node": {"node-tooling", "npm"},
     "r-python": {"python-tooling"},
     "r-shell": {"shell-tooling"},
     "r-board-merge-report": {"board-numbers"},
-    "r-migrate-docs": {"old-board-delete"},
 }
 
 

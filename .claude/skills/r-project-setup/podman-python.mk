@@ -15,8 +15,12 @@ PYTHON_GID := $(shell id -g)
 
 # Rootless Podman on Linux maps --user to a sub-uid that cannot write the
 # mounted tree. keep-id keeps the user of the host. On macOS and as root
-# this stays empty.
+# this stays empty. podman info is slow, so only the first Make asks it.
+# The export gives the answer to each Make that a recipe starts.
+ifeq ($(origin PYTHON_USERNS),undefined)
 PYTHON_USERNS := $(shell [ "$$(uname -s)" = Linux ] && [ "$$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = true ] && echo --userns=keep-id)
+export PYTHON_USERNS
+endif
 
 # PYTHON_RUN_ARGS holds extra podman run arguments of PYTHON, such as
 # -e variables, another -v, or another PYTHONPATH. They come last, so a
@@ -37,7 +41,7 @@ TOOLS ?= podman
 ifeq ($(value TOOLS),host)
 PYTHON_RUN = env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$(CURDIR)/src"
 else
-PYTHON_RUN = podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
+PYTHON_RUN = podman run --rm --quiet $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
 	-e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/work/src $(PODMAN_NET_ARGS) \
 	-v "$(CURDIR)":/work:Z -w /work \
 	$(PYTHON_RUN_ARGS) $(PYTHON_IMAGE)

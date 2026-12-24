@@ -11,55 +11,35 @@
 NAME ?= orgme-ui
 OWNER ?= rbe
 DEV_PORT ?= 5176
+# Empty when make has no terminal, such as in a script.
+DEV_TTY := $(shell [ -t 0 ] && printf '%s' -it)
 PACKAGE ?= $(OWNER)/$(NAME)
-NODE_VERSION ?= 24
-NODE_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm-slim
 
 HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. make dev serves the demo page on http://127.0.0.1:$(DEV_PORT).
 
-NODE_RUN = podman run --rm -e HOME=/tmp -e CI -e npm_config_cache=/tmp/npm-cache \
-	-e npm_config_update_notifier=false -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE)
-# The jobs after setup unpack the dependencies that setup packed.
-NODE_DEPS = if [ ! -d node_modules ]; then \
-	  if [ -f build/deps/node_modules.tar ]; then tar -xf build/deps/node_modules.tar; \
-	  else $(NODE_RUN) npm ci; fi; \
-	fi
+# Node and npm run through $(NODE) of node.mk in the r-node skill, with
+# NODE_VERSION and NODE_IMAGE of node.mk. It carries PODMAN_NET_ARGS and
+# has its own host mode (TOOLS=host).
 
-# The command variables of the contract. A # inside one is written \#.
-SETUP_CMD = set -eu; \
-	mkdir -p build/deps build/summaries; \
-	if [ ! -d node_modules ]; then $(NODE_RUN) npm ci; fi; \
-	$(NODE_RUN) sh -c 'npm audit --audit-level=high || echo "npm audit reported advisories; continuing"'; \
-	tar -cf build/deps/node_modules.tar node_modules; \
-	printf '\# setup\n\nNode %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md
+# The command variables of the contract. NODE_SETUP, NODE_DEPS, and
+# VITEST_COVERAGE come from node.mk too.
+SETUP_CMD = $(NODE_SETUP)
 # build type-checks the package and builds the demo page into dist/.
 BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
-	mkdir -p build/summaries; \
-	$(NODE_RUN) npm run build; \
-	printf '\# build\n\nType check and demo page in dist/.\n' > build/summaries/build.md
+	$(NODE) npm run build
 TEST_CMD = set -eu; \
 	$(NODE_DEPS); \
-	mkdir -p build/summaries build/test-results build/coverage; \
-	$(NODE_RUN) npm test -- --coverage --reporter=default --reporter=json --outputFile.json=build/test-results/results.json; \
-	printf '\# test\n\nnpm test with coverage.\n' > build/summaries/test.md
-FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE_RUN) npm exec -- prettier --check .
-FORMAT_FIX_CMD = set -eu; $(NODE_DEPS); $(NODE_RUN) npm exec -- prettier --write .
-LINT_CMD = set -eu; $(NODE_DEPS); $(NODE_RUN) npm exec -- eslint .
+	mkdir -p build/test-results build/coverage; \
+	$(NODE) npm test -- --coverage --reporter=default --reporter=json --outputFile.json=build/test-results/results.json
+FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- prettier --check .
+FORMAT_FIX_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- prettier --write .
+LINT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- eslint . && $(NODE_TYPECHECK)
 # There is no integration entry. make test runs every test.
 INTEGRATION_CMD = true
-COVERAGE_CMD = set -eu; \
-	$(NODE_DEPS); \
-	$(NODE_RUN) npm test -- --coverage; \
-	REPORT=build/coverage/lcov.info $(DIFF_COVER)
-TEST_CHANGED_CMD = set -eu; \
-	$(NODE_DEPS); \
-	changed=$$(grep -E '\.(ts|tsx|mjs|js)$$' build/coverage/changed.txt | while read -r f; do if [ -f "$$f" ]; then printf '%s ' "$$f"; fi; done); \
-	if [ -z "$$changed" ]; then printf '%s\n' "test-changed: no changed source file. make test runs the full suite."; \
-	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE_RUN) npm exec -- vitest related --run $$changed; fi
+COVERAGE_CMD = $(VITEST_COVERAGE)
 
 RENDER_DOCS = 1
-SDLC_JOBS ?= setup build test docs
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-node/node.mk
@@ -68,9 +48,11 @@ include .claude/skills/r-node/node.mk
 
 .PHONY: dev clean
 
+# For this target only, $(NODE) gets a terminal and publishes the port. It
+# installs the packages first when package-lock.json changed.
+dev: NODE_RUN_ARGS = $(DEV_TTY) -p 127.0.0.1:$(DEV_PORT):$(DEV_PORT)
 dev: ## Serve the demo page on http://127.0.0.1:DEV_PORT
-	podman run --rm -it -p 127.0.0.1:$(DEV_PORT):$(DEV_PORT) -e HOME=/tmp -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE) \
-		npm run dev -- --host 0.0.0.0 --port $(DEV_PORT)
+	@set -eu; $(NODE_DEPS); $(NODE) npm run dev -- --host 0.0.0.0 --port $(DEV_PORT)
 
 clean: ## Remove build/, dist/, and node_modules/
 	rm -rf build dist node_modules

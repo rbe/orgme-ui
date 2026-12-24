@@ -40,11 +40,11 @@ KCOV_BATS ?= $(BATS_MOUNT)/opt/bats/bin/bats
 KCOV_ROOT ?= /work
 SHELL_OPTS ?= --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) -e HOME=/tmp -e CI \
 	-v "$(CURDIR)":/work:Z -w /work
-SHFMT ?= podman run $(SHELL_OPTS) $(SHFMT_IMAGE)
-SHELLCHECK ?= podman run $(SHELL_OPTS) $(SHELLCHECK_IMAGE) shellcheck
-BATS ?= podman run $(SHELL_OPTS) $(BATS_IMAGE)
-SHELL_BASH ?= podman run $(SHELL_OPTS) --entrypoint bash $(BATS_IMAGE)
-KCOV ?= podman run $(SHELL_OPTS) --mount type=image,source=$(BATS_IMAGE),destination=$(BATS_MOUNT) $(KCOV_IMAGE) kcov
+SHFMT ?= podman run --quiet $(SHELL_OPTS) $(SHFMT_IMAGE)
+SHELLCHECK ?= podman run --quiet $(SHELL_OPTS) $(SHELLCHECK_IMAGE) shellcheck
+BATS ?= podman run --quiet $(SHELL_OPTS) $(BATS_IMAGE)
+SHELL_BASH ?= podman run --quiet $(SHELL_OPTS) --entrypoint bash $(BATS_IMAGE)
+KCOV ?= podman run --quiet $(SHELL_OPTS) --mount type=image,source=$(BATS_IMAGE),destination=$(BATS_MOUNT) $(KCOV_IMAGE) kcov
 # Host mode (TOOLS=host of podman-python.mk): the same tools run from
 # PATH. It replaces the values that the project set before the include.
 ifeq ($(value TOOLS),host)
@@ -56,6 +56,25 @@ KCOV = kcov
 KCOV_BATS = bats
 KCOV_ROOT = $(CURDIR)
 endif
+
+# The recipe of COVERAGE_CMD. kcov runs one bats file at a time, so the
+# map knows which script each file ran. kcov traces only the scripts under
+# the project root, and not the tests in SHELL_TESTS, the build, or the
+# installed skills. make test already showed the bats output, so each kcov
+# run writes its output to build/logs/kcov-<file>.log. The recipe prints
+# that log only when kcov fails.
+SHELL_TESTS ?= tests
+SHELL_COVERAGE ?= set -eu; \
+	rm -rf build/coverage/kcov; mkdir -p build/coverage/kcov build/logs; \
+	for file in $$(find $(SHELL_TESTS) -name '*.bats' | sort); do \
+	  name=$$(printf '%s' "$$file" | tr / _); \
+	  $(KCOV) --include-path=$(KCOV_ROOT) \
+	    --exclude-path=$(KCOV_ROOT)/$(SHELL_TESTS),$(KCOV_ROOT)/build,$(KCOV_ROOT)/.claude \
+	    "build/coverage/kcov/$$name" $(KCOV_BATS) "$$file" > "build/logs/kcov-$$name.log" 2>&1 \
+	    || { cat "build/logs/kcov-$$name.log" >&2; printf '%s\n' "coverage: kcov failed for $$file. Log: build/logs/kcov-$$name.log" >&2; exit 1; }; \
+	done; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/shell_cover_map.py; \
+	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
 
 .PHONY: shell-tooling
 
