@@ -36,7 +36,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `integration` | Always | Runs the one integration entry |
 | `coverage` | Always | Writes the diff-cover report of the lines that this change touched |
 | `test-changed` | Always | Runs the tests that cover the files in the diff |
-| `check-docs` | Always | Fails when a skill text names a path under `skills/r-*/` or `.claude/skills/r-*/` that does not exist, or a `make` target that no makefile defines. `test` runs it first |
+| `check-docs` | Always | Fails when a skill text names a path under `skills/r-*/` or `.claude/skills/r-*/` that does not exist, or a `make` target that no makefile defines. In a project it also fails when `CLAUDE.md` does not import `rules.md` once. `test` runs it first |
 | `skills-install` | Always | Installs the skills that `apm.yml` names. `DRY_RUN=1` prints the plan and changes nothing |
 | `skills-update` | Always | Updates the skills to the version that `apm.yml` allows. `DRY_RUN=1` prints the plan and changes nothing |
 | `skills-bump` | Always | Moves the `ref` of `rbe/ralfskills` in `apm.yml` to the newest `vMAJOR.MINOR.PATCH` tag, found with `git ls-remote --tags --refs` on `SKILLS_REPO_URL`, and runs `apm install --force`. `SKILLS_TAG` names a tag in place of the newest. Prints the old and the new tag. If the pin is current, it changes nothing |
@@ -49,16 +49,17 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 
 `build` and `test` are stubs. If the command variable is empty, the target fails and names the variable.
 
-`help` lists `setup`, `build`, `test`, `test-changed`, and `project-report`. It lists `docs` and `login` only when those targets exist.
+`make help` prints an overview that fits on one screen: the targets of `HELP_COMMANDS`, each with the first sentence of its `##` comment, and the topics. `make help TOPIC=<topic>` lists each target of one topic with its full `##` comment, in upper or lower case. `TOPIC=all` lists every target. `help` names `docs`, `login`, `dev`, `run`, `stop`, and `install` only when those targets exist. In a makefile, the line `# help-when: <VARIABLE>` hides the targets up to the next `endif` when that variable is not 1, and `HELP_FLAGS` holds the names of these variables.
 
-`help` prints the targets in groups. The groups are `Gates`, `Project`, `Board`, `Delivery`, and `Tools`, in that order, and `HELP_GROUPS` holds the order. In a makefile, the line `# help-group: <Name>` puts the targets that follow it in that group. The first line of each file starts in `Project`, so a target of the product Makefile is listed there. A group that `HELP_GROUPS` does not name prints after those, and a group with no target prints no heading. A makefile of this collection that defines a target with a `##` comment has the marker before its first target.
+The topics are the groups of targets. The groups are `Gates`, `Project`, `Board`, `Delivery`, and `Tools`, in that order, and `HELP_GROUPS` holds the order. In a makefile, the line `# help-group: <Name>` puts the targets that follow it in that group. The first line of each file starts in `Project`, so a target of the product Makefile is listed there. A group that `HELP_GROUPS` does not name prints after those, and a group with no target prints no heading. A makefile of this collection that defines a target with a `##` comment has the marker before its first target.
 
 ## Variables
 
 | Variable | Meaning |
 | --- | --- |
 | `HELP_LEAD` | The first line of `make help`. `project.mk` has a default |
-| `HELP_GROUPS` | The groups of `make help`, in print order. Default `Gates Project Board Delivery Tools` |
+| `HELP_COMMANDS` | The important targets that the overview of `make help` names, in print order. It skips a target that the project does not have. A project that sets it names the whole list. Default `setup build test gates dev run stop install all pull-request doctor` |
+| `HELP_GROUPS` | The groups of `make help`, in print order. They are the values of `TOPIC`. Default `Gates Project Board Delivery Tools` |
 | `SETUP_CMD` | How this project resolves dependencies. Empty fails `setup` |
 | `BUILD_CMD` | How this project produces the artifact. Empty fails `build` |
 | `TEST_CMD` | How this project runs the unit tests. Empty fails `test` |
@@ -84,6 +85,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `COVERAGE_REPORTS`, `DIFF_COVER_ALL` | For more than one coverage report, `COVERAGE_CMD` ends with `$(DIFF_COVER_ALL)`. `COVERAGE_REPORTS` lists the reports, each as `FILE` or `FILE@DIR`, where `DIR` is the folder that the paths of an lcov file are relative to, such as `ui/coverage/lcov.info@ui`. `DIFF_COVER_ALL` runs diff-cover for each entry, all in one container, and joins the results in `build/coverage/diff.md` with one heading for each report |
 | `DIFF_COVER_IMAGE` | The image that runs diff-cover. It has git and Python. Default `docker.io/library/python:3.13` |
 | `PODMAN_NET_ARGS` | Extra `podman` arguments of a container that reads the network (APM, the GitHub CLI, and the `pip` runs of diff-cover and coverage), such as a CA mount behind a proxy |
+| `GITHUB_API_NETWORK` | The network of the containers that call `api.github.com`, which are `$(GH)` and APM. In GitHub Actions it is `--network host`, because some runners send `api.github.com` to a proxy on `127.0.0.2` of the runner. Elsewhere, and when `PODMAN_NET_ARGS` has a `--network`, it is empty. A project that calls `api.github.com` in a container of its own adds it to the run arguments of that container |
 | `PYTHON_RUN_ARGS` | Extra `podman run` arguments of `$(PYTHON)`, such as `-e` variables, another `-v`, or another `PYTHONPATH`. They come after the defaults and before the image. Host mode ignores them. A project sets this and keeps `$(PYTHON)`, and does not copy the `podman run` line |
 | `PYTHON_RUN` | The runner of `$(PYTHON)` without the command `python3`, with `$(PODMAN_NET_ARGS)` and `PYTHON_RUN_ARGS`. A project runs another program of `PYTHON_IMAGE` with it, such as `$(PYTHON_RUN) sh -c '...'`. In host mode it is `env` with `PYTHONDONTWRITEBYTECODE` and `PYTHONPATH` |
 | `NODE_RUN_ARGS`, `NODE_WORKDIR`, `NODE_USER` | The hooks of `$(NODE)` in `r-node`: extra `podman run` arguments, the folder in the container (default `/work`, `/work/ui` for a `package.json` in `ui/`), and the user (default `--user <uid>:<gid>`, empty runs the image default, root) |
@@ -92,7 +94,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `PODMAN_SOCKET`, `PODMAN_SOCKET_ARGS` | `tools.mk`: the Podman socket of this user, and the arguments `-v SOCKET:/run/podman/podman.sock -e CONTAINER_HOST=... -e DOCKER_HOST=...` that give a container the socket. Any runner adds them through `NODE_RUN_ARGS`, `PYTHON_RUN_ARGS`, `GO_RUN_ARGS`, `GRADLE_RUN_ARGS`, or `TOOL_RUN_ARGS`, after `make podman-socket`. Host mode: `PODMAN_SOCKET_ARGS` is empty |
 | `TOOLS` | Where Make runs a tool. `podman`, the default, runs it in its image. `host` runs it from `PATH`, with `build/host-tools/bin` first, for a machine without Podman, such as a cloud session. The image targets still need Podman. `podman-python.mk` defines it after the project lines, so a project line before the includes tests `ifeq ($(value TOOLS),host)`. `$(value ...)` reads the variable without the warning of `--warn-undefined-variables` |
 | `CONTAINER_GATES` | The gates that start containers, such as `integration` when its tests start their own containers. `POD_TEST_CMD` of `r-github-pipeline` adds `integration`. With `TOOLS=host`, `make gates` skips them and lists them in `build/gates.skipped`. CI runs them. Default empty |
-| `LOG_QUIET`, `LOG_TAIL` | `setup`, `build`, `test`, `editorconfig`, `format`, `format-fix`, `lint`, `integration`, `coverage`, and `test-changed` write all output to `build/logs/<target>.log`. With `LOG_QUIET=1`, the default when `CI` is unset, the terminal shows one line when the target passes, and the last `LOG_TAIL` lines (default 40) when it fails. Read more with `grep` or `cat` on the log. With `LOG_QUIET=0`, the default in CI, the output goes to the terminal and to the log. The real recipe is the internal target `_contract-<target>`, and `$(call LOG_RUN,name,goal)` of `contract.mk` runs it |
+| `LOG_QUIET`, `LOG_TAIL` | `setup`, `build`, `test`, `editorconfig`, `format`, `format-fix`, `lint`, `integration`, `coverage`, and `test-changed` write all output to `build/logs/<target>.log`. For `test`, `integration`, and `pod-test`, the line and the summary also say `Skipped tests:` with the number that `scripts/skipped-tests.sh` counts. It reads the results of unittest, pytest, `node --test`, Vitest, Jest, bats, `go test -v`, and Gradle. `unknown` means that no runner named a result. `at least` means that Gradle did not run a test task again, because it was up to date. With `LOG_QUIET=1`, the default when `CI` is unset, the terminal shows one line when the target passes, and the last `LOG_TAIL` lines (default 40) when it fails. Read more with `grep` or `cat` on the log. With `LOG_QUIET=0`, the default in CI, the output goes to the terminal and to the log. The real recipe is the internal target `_contract-<target>`, and `$(call LOG_RUN,name,goal)` of `contract.mk` runs it |
 | `HOST_TOOLS_DIR` | Where `host-tools` installs. Default `build/host-tools` |
 | `RUFF` | Runs ruff, the formatter and linter of Python. A Python project uses it in `FORMAT_CMD` and `LINT_CMD` |
 | `COVERAGE_PYTHON` | Runs a Python script with the package coverage. A Python project uses it in `COVERAGE_CMD` |
@@ -106,7 +108,7 @@ The language skill names the tool of `FORMAT_CMD`, `LINT_CMD`, `COVERAGE_CMD`, a
 | File | Provides |
 | --- | --- |
 | `project.mk` | `help`, and the includes of every file below |
-| `help.mk` | `HELP_GROUPS` and `HELP_LIST`, the awk command that `help` runs. `project.mk` includes it, and `sdlc.mk` includes `project.mk` |
+| `help.mk` | `HELP_GROUPS`, `HELP_COMMANDS`, and `HELP_LIST`, the awk command that `help` runs. `project.mk` includes it, and `sdlc.mk` includes `project.mk` |
 | `contract.mk` | `setup`, `build`, `test`, the quality targets, `project-report`, and `docs` and `login` when the variables say so |
 | `doctor.mk` | `doctor` |
 | `deps-token.mk` | `DEPS_TOKEN` for private git dependencies: `DEPS_REPOS`, `DEPS_TOKEN_ENV`, `DEPS_GIT_AUTH`, `DEPS_TOKEN_BUILD_ARGS`, and the setup step `deps-token` |

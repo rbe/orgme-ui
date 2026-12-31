@@ -735,7 +735,7 @@ class ReviewRulesTest(unittest.TestCase):
     def skill(self, name):
         return (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
 
-    def test_the_defect_report_form_has_eight_parts_with_one_owner(self):
+    def test_the_defect_report_form_has_nine_parts_with_one_owner(self):
         """id: R-113"""
         form = (ROOT / "skills/r-record/references/defect-report.md").read_text(
             encoding="utf-8"
@@ -750,10 +750,13 @@ class ReviewRulesTest(unittest.TestCase):
                 "Fix options:",
                 "Acceptance check:",
                 "Documents to update:",
+                "Missed check:",
             ),
             1,
         ):
             self.assertIn(f"\n{number}. {part}", form)
+        self.assertIn("The fix adds the missed check", form)
+        self.assertIn("says about the missed check", self.skill("r-develop"))
         self.assertIn("references/defect-report.md", self.skill("r-record"))
         review = self.skill("r-review")
         self.assertIn("the defect report form of `r-record`", review)
@@ -769,6 +772,60 @@ class ReviewRulesTest(unittest.TestCase):
             "that `README.md` or the manual does not describe is a finding",
             self.skill("r-review"),
         )
+
+    def test_the_plan_asks_about_edge_cases(self):
+        """id: R-2026-12-30-7vr"""
+        plan = self.skill("r-plan")
+        for case in (
+            "a value at a limit",
+            "two equal values",
+            "the order",
+            "rounding",
+            "the same action twice",
+            "a stop in the middle",
+            "two actions at the same time",
+        ):
+            self.assertIn(case, plan)
+        self.assertLess(plan.index("a value at a limit"), plan.index("\n4. Name"))
+
+    def test_a_fix_starts_with_the_cause(self):
+        """id: R-2026-12-30-cfq"""
+        develop = self.skill("r-develop")
+        self.assertIn("steps 1 and 2 of the mode `fault`", self.skill("r-plan"))
+        self.assertIn("do step 3 of the mode `fault`", develop)
+        for step in (
+            "Make the fault appear on the code as it is.",
+            "If it does not appear, change nothing.",
+            "Test one assumption at a time",
+            "After three failed fixes, stop and go to `r-plan`",
+        ):
+            self.assertIn(step, develop)
+
+    def test_the_history_file_lists_the_decisions_without_the_owner(self):
+        """id: R-2026-12-30-yp5"""
+        history = (ROOT / "skills/r-record/references/history.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "`- Decided: <choice>, because <reason>. If wrong: <harm>.`", history
+        )
+        self.assertIn("The line `Decided:` follows", self.skill("r-develop"))
+        self.assertIn("nor a line `Decided:` names, is a finding", self.reviewer())
+
+    def reviewer(self):
+        return (ROOT / ".apm/agents/r-reviewer.agent.md").read_text(encoding="utf-8")
+
+    def test_the_review_looks_for_each_point_of_the_plan(self):
+        """id: R-2026-12-30-3td"""
+        self.assertIn("one line for each point of the plan", self.reviewer())
+        self.assertIn("`- plan: <state>: <point>, <evidence>.`", self.skill("r-review"))
+
+    def test_the_review_compares_a_second_way_with_the_existing_way(self):
+        """id: R-2026-12-30-8ke"""
+        self.assertIn(
+            "A check that the new way leaves out is a finding", self.reviewer()
+        )
+        self.assertIn("a new way to do an existing action", self.skill("r-review"))
 
     def test_only_the_release_skill_states_the_staging_rule(self):
         """id: R-114"""
@@ -881,9 +938,9 @@ class GeneralRulesTest(unittest.TestCase):
     ):
         """id: R-76"""
         limits = {
-            "CLAUDE.md": 140,
-            "skills/r-project-setup/templates/CLAUDE.md": 210,
-            RULES_FILE: 870,
+            "CLAUDE.md": 50,
+            "skills/r-project-setup/templates/CLAUDE.md": 90,
+            RULES_FILE: 1000,
         }
         for name, limit in limits.items():
             text = (ROOT / name).read_text(encoding="utf-8")
@@ -918,18 +975,25 @@ class GeneralRulesTest(unittest.TestCase):
             for line in frontmatter.splitlines():
                 self.assertFalse(line.startswith("model:"), str(path))
 
-    def test_the_entry_file_and_its_template_state_the_stage_addendum_once(self):
+    def test_only_the_rules_file_states_the_stage_addendum(self):
         """id: R-112"""
         sentence = (
-            "If `CLAUDE.md` lists a project skill `<project>-<stage>`, the stage "
-            "reads it after its own steps. The addendum holds only what is true "
-            "for that project."
+            "If the project skill `<project>-<stage>` exists, the stage reads it "
+            "after its own steps. It holds only what is true for that project."
         )
+        self.assertEqual(rules_text().count(sentence), 1)
+        paths = [ROOT / name for name in ENTRY_FILES]
+        paths.extend((ROOT / "skills").glob("r-*/SKILL.md"))
+        for path in paths:
+            self.assertNotIn("<stage>", path.read_text(encoding="utf-8"), str(path))
+
+    def test_the_rules_file_and_no_entry_file_names_the_stages(self):
+        """id: R-60 R-76"""
+        self.assertIn("`r-plan`, `r-develop`, `r-review`, `r-release`.", rules_text())
+        self.assertIn("`docs/skill-index.toon` lists the installed", rules_text())
         for name in ENTRY_FILES:
             text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertEqual(text.count(sentence), 1, name)
-        for path in (ROOT / "skills").glob("r-*/SKILL.md"):
-            self.assertNotIn("<stage>", path.read_text(encoding="utf-8"), str(path))
+            self.assertEqual(re.findall(r"`r-[a-z-]+`", text), [], name)
 
     def test_the_rules_file_holds_the_group_questions(self):
         """id: R-76"""
@@ -1536,11 +1600,12 @@ def host_calls(path):
     The rest of a command that starts with `podman run` or with a
     Podman variable, as in `$(GO_RUN) go build`, runs in the container.
     So does a tool inside quotes, as in `sh -c '...'`. A `## ` help text
-    is not a call. GO_FILES is a fragment of a `$(GO_RUN) sh -c` command.
+    is not a call. GO_FILES is a fragment of a `$(GO_RUN) sh -c` command,
+    and DEV_CMD the end of a `$(NODE)` command.
     """
     found = []
     for line in recipe_lines(path):
-        if line.startswith("GO_FILES = "):
+        if line.startswith(("GO_FILES = ", "DEV_CMD ?= ")):
             continue
         outside = line.split(" ## ")[0]
         outside = re.sub(r"'[^']*'", "''", outside)
@@ -1768,10 +1833,26 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             "6. A decorative icon is hidden from assistive technology."
             " An icon-only control has an accessible name.",
             "7. No content flashes more than three times in one second.",
-            "8. A dialog returns focus to the control that opened it.",
+            "The area of a control that reacts to a pointer is at least 24 by 24 CSS"
+            " pixels.",
+            "8. While a modal dialog is open, the keyboard focus stays inside it, and"
+            " the keyboard can close it. A dialog returns focus to the control that"
+            " opened it.",
         ):
             self.assertIn(sentence, text)
         self.assertEqual(text.count("contrast"), 1)
+
+    def test_develop_searches_for_hidden_uses_before_it_deletes_code(self):
+        """id: R-2026-12-29-r5m"""
+        text = self.skill_text("r-develop")
+        for sentence in (
+            "- Before you delete code that looks unused, search the whole repository"
+            " for its name, also in strings, configuration, and templates.",
+            "Look for imports and calls whose name the program builds at run time.",
+            "If the code belongs to a published interface, such as a package, a route,"
+            " or a command, ask the owner before you delete it.",
+        ):
+            self.assertIn(sentence, text)
 
     def test_upgrade_skills_update_one_component_with_a_baseline(self):
         """id: R-104"""
@@ -1877,10 +1958,6 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             "`r-skills-review` covers skill files.",
             self.skill_text("r-board-merge-report"),
         )
-        for name in ENTRY_FILES:
-            self.assertIn(
-                "`r-skills-review`", (ROOT / name).read_text(encoding="utf-8")
-            )
 
     def run_gh_image(self, build_status, *args):
         root = Path(tempfile.mkdtemp())
@@ -1940,8 +2017,8 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", gh_mk)
         self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
-        self.assertEqual(sdlc.count("$(GH) api"), 15)
-        self.assertEqual(gh_mk.count("$(GH) api"), 4)
+        self.assertEqual(sdlc.count("$(GH) api"), 13)
+        self.assertEqual(gh_mk.count("$(GH) api"), 7)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
             "cleanup-container-versions",
@@ -2594,7 +2671,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         for target, text in (
             ("ci-status", sdlc),
             ("pull-request", gh_mk),
-            ("pull-request-merge", sdlc),
+            ("pull-request-merge", gh_mk),
         ):
             self.assertRegex(text, rf"(?m)^{target}: ## \S")
             recipe = text.split("\n" + target + ": ## ")[1].split("\n\n")[0]
@@ -2615,16 +2692,16 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn('$(GH) api -X POST "repos/$$repo/pulls"', opened)
         self.assertLess(opened.index("SDLC_OPEN_PULL"), opened.index("-X POST"))
         self.assertLess(opened.index("exit 0"), opened.index("-X POST"))
-        merge = sdlc.split("\npull-request-merge: ## ")[1].split("\n\n")[0]
-        counts = sdlc.split("define SDLC_CHECK_COUNTS\n")[1].split("\nendef")[0]
+        merge = gh_mk.split("\npull-request-merge: ## ")[1].split("\n\n")[0]
+        counts = gh_mk.split("define SDLC_CHECK_COUNTS\n")[1].split("\nendef")[0]
         self.assertIn('"repos/$$repo/commits/$$sha/check-runs', counts)
         self.assertIn("$(SDLC_CHECK_COUNTS)", merge)
         self.assertIn('"$$total" -eq 0', merge)
         self.assertIn('$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge"', merge)
         self.assertIn("-f merge_method=merge", merge)
         self.assertLess(merge.index("SDLC_CHECK_COUNTS"), merge.index("-X PUT"))
-        for target, text in (("pull-request", gh_mk), ("pull-request-merge", sdlc)):
-            recipe = text.split("\n" + target + ": ## ")[1].split("\n\n")[0]
+        for target in ("pull-request", "pull-request-merge"):
+            recipe = gh_mk.split("\n" + target + ": ## ")[1].split("\n\n")[0]
             self.assertNotIn("$(GH) pr ", recipe)
         branch = gh_mk.split("define SDLC_BRANCH\n")[1].split("\nendef")[0]
         self.assertIn('"$(DEFAULT_BRANCH)"', branch)
@@ -3266,6 +3343,7 @@ HELP_GROUP_OF = {
     "ci-scope": "Delivery",
     "pull-request": "Delivery",
     "pull-request-merge": "Delivery",
+    "merge-check": "Delivery",
     "cleanup-container-versions": "Delivery",
     "cleanup-actions-artifacts": "Delivery",
     "help": "Tools",
@@ -3288,6 +3366,7 @@ HELP_GROUP_OF = {
     "gh-login": "Tools",
     "npm": "Tools",
     "node-tooling": "Tools",
+    "dev": "Delivery",
     "python-tooling": "Tools",
     "go": "Tools",
     "go-tooling": "Tools",
@@ -3323,28 +3402,40 @@ def included_makefiles(path, found=None):
     return found
 
 
-def help_output(makefiles, docs="", login="", groups=None):
-    """The group headings and the targets under them that `make help` prints.
+def run_help(makefiles, topic="", **settings):
+    """Run the awk command of `make help` on the makefiles.
 
-    Make is not in the test image. This takes HELP_LIST from help.mk, expands
-    it as Make does, and runs the awk command on the makefiles.
+    Make is not in the test image. This takes HELP_LIST from help.mk and
+    expands it as Make does.
     """
     text = HELP_MK.read_text(encoding="utf-8")
     body = text.split("\nHELP_LIST ?= ")[1].split("\n\n")[0]
     body = re.sub(r"\\\n\s*", " ", body).replace("\\#", "#")
     values = {
-        "RENDER_DOCS": docs,
-        "PUBLISH_IMAGE": login,
-        "HELP_GROUPS": groups
-        or re.search(r"(?m)^HELP_GROUPS \?= (.+)$", text).group(1),
-        "MAKEFILE_LIST": " ".join(str(path) for path in makefiles),
+        name: default.strip()
+        for name, default in re.findall(r"(?m)^(\w+) \?=((?: [^\\\n]+)?)$", text)
     }
+    values.update(
+        {
+            "HELP_FLAGS_ON": " ".join(k for k, v in settings.items() if v == "1"),
+            "TOPIC": topic,
+            "MAKEFILE_LIST": " ".join(str(path) for path in makefiles),
+        }
+    )
+    values.update(settings)
     command = re.sub(
         r"\$\$|\$\((\w+)\)",
         lambda match: "$" if match.group(1) is None else values[match.group(1)],
         body,
     )
-    result = subprocess.run(["sh", "-c", command], capture_output=True, text=True)
+    return subprocess.run(["sh", "-c", command], capture_output=True, text=True)
+
+
+def help_output(makefiles, docs="", login="", topic="all", **settings):
+    """The headings and the names under them that `make help TOPIC=all` prints."""
+    result = run_help(
+        makefiles, topic, RENDER_DOCS=docs, PUBLISH_IMAGE=login, **settings
+    )
     assert result.returncode == 0, result.stderr
     order = []
     rows = {}
@@ -3466,7 +3557,7 @@ class HelpGroupsTest(unittest.TestCase):
                 "# help-group: Tools\ng: ## Second\nt: ## In tools\n",
             )
             order, rows, output = help_output(
-                [first, second], groups="Gates Missing Tools"
+                [first, second], HELP_GROUPS="Gates Missing Tools"
             )
         self.assertEqual(order, ["Gates", "Tools", "Project", "Zeta", "Alpha"])
         self.assertEqual(rows["Gates"], ["g"])
@@ -3492,13 +3583,81 @@ class HelpGroupsTest(unittest.TestCase):
             file = write(
                 Path(tmp),
                 "hidden.mk",
-                "ifeq ($(RENDER_DOCS),1)\n# help-docs\n# help-group: Gates\n"
+                "ifeq ($(RENDER_DOCS),1)\n# help-when: RENDER_DOCS\n# help-group: Gates\n"
                 "docs: ## Render\nendif\nafter: ## Shown\n",
             )
             order, rows, _output = help_output([file])
             self.assertEqual(rows, {"Gates": ["after"]})
             order, rows, _output = help_output([file], docs="1")
             self.assertEqual(rows, {"Gates": ["docs", "after"]})
+
+    def test_the_overview_shows_important_commands_and_topics_on_one_screen(self):
+        """id: R-11"""
+        with tempfile.TemporaryDirectory() as tmp:
+            files = self.product(tmp, self.PIPELINE / "sdlc.mk")
+            result = run_help(
+                files, PUBLISH_IMAGE="1", RUN_IMAGE="1", INSTALL_LAUNCHER="1"
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        # The lead line and the prompt take the other rows of 24.
+        self.assertLessEqual(len(lines), 22)
+        self.assertLessEqual(max(len(line) for line in lines), 80)
+        commands, topics = result.stdout.split("\nTopics:\n")
+        self.assertEqual(
+            [line.split()[0] for line in commands.splitlines()[2:]],
+            "setup build test gates run stop install all pull-request doctor".split(),
+        )
+        rows = topics.split("\n\n")[0].splitlines()
+        self.assertEqual([row.split()[0] for row in rows], HELP_ORDER)
+        for row in rows:
+            self.assertGreater(len(row.split()), 1, f"{row}: no text")
+        self.assertIn("make help TOPIC=gates", topics)
+
+    def test_the_overview_names_only_commands_that_the_project_has(self):
+        """id: R-11"""
+        with tempfile.TemporaryDirectory() as tmp:
+            files = self.product(tmp, self.PIPELINE / "sdlc.mk")
+            overview = run_help(files).stdout
+            own = run_help(files, HELP_COMMANDS="deploy missing test").stdout
+        self.assertNotRegex(overview, r"(?m)^  (run|stop|install) ")
+        self.assertRegex(own, r"Commands:\n  deploy +Deploy the app\n  test .+\n\n")
+
+    def test_the_overview_cuts_a_text_after_its_first_sentence(self):
+        """id: R-11"""
+        with tempfile.TemporaryDirectory() as tmp:
+            file = write(
+                Path(tmp), "a.mk", "run: ## Run on 127.0.0.1:80. ARGS= adds more\n"
+            )
+            overview = run_help([file], HELP_COMMANDS="run").stdout
+            topic = run_help([file], "project").stdout
+        self.assertRegex(overview, r"(?m)^  run +Run on 127\.0\.0\.1:80$")
+        self.assertRegex(
+            topic, r"(?m)^  run +Run on 127\.0\.0\.1:80\. ARGS= adds more$"
+        )
+
+    def test_a_topic_prints_only_its_group_in_upper_or_lower_case(self):
+        """id: R-11"""
+        with tempfile.TemporaryDirectory() as tmp:
+            files = self.product(tmp, self.PIPELINE / "sdlc.mk")
+            _order, all_rows, _output = help_output(files)
+            for topic in ("board", "Board", "BOARD"):
+                order, rows, _output = help_output(files, topic=topic)
+                self.assertEqual(order, ["Board"])
+                self.assertEqual(rows["Board"], all_rows["Board"])
+
+    def test_an_unknown_topic_fails_and_names_the_topics(self):
+        """id: R-11"""
+        with tempfile.TemporaryDirectory() as tmp:
+            files = self.product(tmp, self.PIPELINE / "sdlc.mk")
+            result = run_help(files, "nothing")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(
+            result.stderr,
+            "help: no topic nothing. The topics are all Gates Project Board"
+            " Delivery Tools.\n",
+        )
 
     def test_project_mk_and_sdlc_mk_run_the_one_list_from_help_mk(self):
         """id: R-11"""
@@ -3511,10 +3670,6 @@ class HelpGroupsTest(unittest.TestCase):
         self.assertIn("\t@$(HELP_LIST)", recipe)
         self.assertNotIn("awk", recipe)
         self.assertIn("@printf '%s\\n' \"$(HELP_LEAD)\"", recipe)
-        self.assertIn("\t@$(HELP_NOTES)", recipe)
-        notes = [line for line in sdlc.splitlines() if line.startswith("HELP_NOTES ?=")]
-        self.assertEqual(len(notes), 1)
-        self.assertIn("make ci runs $(SDLC_CI). It does not publish.", notes[0])
         help_mk = HELP_MK.read_text(encoding="utf-8")
         self.assertIn("\nifndef HELP_MK\nHELP_MK := 1\n", help_mk)
         self.assertIn("\nHELP_GROUPS ?= Gates Project Board Delivery Tools\n", help_mk)
@@ -3555,7 +3710,7 @@ class HelpGroupsTest(unittest.TestCase):
 
 LANGUAGE_FILES = {
     "r-node/node.mk": {
-        "targets": ["npm", "node-tooling"],
+        "targets": ["npm", "node-tooling", "dev"],
         "variables": [
             "NODE",
             "NODE_IMAGE",
@@ -3810,7 +3965,7 @@ class LanguageIncludeFileTest(unittest.TestCase):
             found = targets_with_group(ROOT / "skills" / language)
             self.assertEqual([name for name, _ in found], spec["targets"], language)
             for target, group in found:
-                self.assertEqual(group, "Tools", f"{language} {target}")
+                self.assertEqual(group, HELP_GROUP_OF[target], f"{language} {target}")
                 self.assertIn(target, phony, f"{language} {target}")
             # Host mode replaces a value of the project on purpose.
             outside_host_mode = re.sub(

@@ -35,6 +35,7 @@ POD_TESTS ?=
 COVERAGE_CMD ?=
 RENDER_DOCS ?=
 PUBLISH_IMAGE ?=
+HELP_FLAGS += RENDER_DOCS PUBLISH_IMAGE
 
 # The directory of this file, relative to the repository root. $(PYTHON)
 # mounts the repository root as its working directory, so a path from the
@@ -60,7 +61,9 @@ LOG_TAIL ?= 40
 # $(call LOG_RUN_STATUS,name,goal) runs the internal target goal and sets
 # the shell variable st to its exit code. A goal that runs inside another
 # logged goal writes to the log of the outer goal, so nested calls run the
-# goal without a log. A dry run (make -n) passes the dry run to goal through
+# goal without a log. RALFSKILLS_LOG holds the path of the outer log. A path
+# outside this directory is the log of another project, so the goal then
+# writes its own. A dry run (make -n) passes the dry run to goal through
 # $(MAKE), so it prints the commands of goal, runs none, and writes no log.
 LOG_DRY_RUN = $(findstring n,$(firstword -$(MAKEFLAGS)))
 LOG_RUN_STATUS = $(if $(LOG_DRY_RUN),$(MAKE) --no-print-directory $(2); st=$$?,$(call LOG_RUN_LOGGED,$(1),$(2)))
@@ -69,29 +72,35 @@ LOG_RUN_STATUS = $(if $(LOG_DRY_RUN),$(MAKE) --no-print-directory $(2); st=$$?,$
 # and the log. The report of r-github-pipeline collects these files. A
 # command that writes more facts to that file, such as the coverage in
 # percent, keeps them: they follow the status. Their first heading goes.
+# For a target of SKIP_COUNT_TARGETS, the line and the summary also say how
+# many tests the run skipped, because a skipped test did not run.
+SKIP_COUNT_TARGETS = test integration pod-test
+SKIP_COUNT = $(if $(filter $(1),$(SKIP_COUNT_TARGETS)),skips=" Skipped tests: $$(sh $(CONTRACT_DIR)/scripts/skipped-tests.sh "$$log" "$$log.start" || echo unknown).",skips=)
 define LOG_RUN_LOGGED
 mkdir -p build/logs build/summaries; \
 log=build/logs/$(1).log; \
-if [ -n "$${RALFSKILLS_LOG:-}" ]; then \
+nested=0; case "$${RALFSKILLS_LOG:-}" in "$(CURDIR)"/*) nested=1 ;; esac; \
+if [ "$$nested" = 1 ]; then \
   $(THIS_MAKE) --no-print-directory $(2); st=$$?; \
 else \
-  summary=build/summaries/$(1).md; rm -f "$$summary"; start=$$(date +%s); \
+  summary=build/summaries/$(1).md; rm -f "$$summary"; start=$$(date +%s); : > "$$log.start"; \
   if [ "$(LOG_QUIET)" = 1 ]; then \
-    RALFSKILLS_LOG="$$log" $(THIS_MAKE) --no-print-directory $(2) > "$$log" 2>&1; st=$$?; \
+    RALFSKILLS_LOG="$(CURDIR)/$$log" $(THIS_MAKE) --no-print-directory $(2) > "$$log" 2>&1; st=$$?; \
   else \
-    { RALFSKILLS_LOG="$$log" $(THIS_MAKE) --no-print-directory $(2); echo $$? > "$$log.status"; } 2>&1 | tee "$$log"; \
+    { RALFSKILLS_LOG="$(CURDIR)/$$log" $(THIS_MAKE) --no-print-directory $(2); echo $$? > "$$log.status"; } 2>&1 | tee "$$log"; \
     st=$$(cat "$$log.status"); rm -f "$$log.status"; \
   fi; \
   secs=$$(( $$(date +%s) - start )); lines=$$(wc -l < "$$log" | tr -d ' '); \
   if [ "$$st" -eq 0 ]; then word=passed; else word="failed with exit $$st"; fi; \
   facts=$$(sed '1{/^[#] /d;}' "$$summary" 2>/dev/null || true); \
   mkdir -p build/summaries; \
-  printf '\043 %s\n\nStatus: %s after %s s. Log: %s (%s lines).\n%s\n' '$(1)' "$$word" "$$secs" "$$log" "$$lines" "$$facts" > "$$summary"; \
+  $(SKIP_COUNT); rm -f "$$log.start"; \
+  printf '\043 %s\n\nStatus: %s after %s s.%s Log: %s (%s lines).\n%s\n' '$(1)' "$$word" "$$secs" "$$skips" "$$log" "$$lines" "$$facts" > "$$summary"; \
   if [ "$(LOG_QUIET)" != 1 ]; then :; \
   elif [ "$$st" -eq 0 ]; then \
-    printf '%s: passed in %s s. Log: %s (%s lines).\n' '$(1)' "$$secs" "$$log" "$$lines"; \
+    printf '%s: passed in %s s.%s Log: %s (%s lines).\n' '$(1)' "$$secs" "$$skips" "$$log" "$$lines"; \
   else \
-    printf '%s: failed with exit %s after %s s. Log: %s (%s lines). The last %s lines:\n' '$(1)' "$$st" "$$secs" "$$log" "$$lines" '$(LOG_TAIL)' >&2; \
+    printf '%s: failed with exit %s after %s s.%s Log: %s (%s lines). The last %s lines:\n' '$(1)' "$$st" "$$secs" "$$skips" "$$log" "$$lines" '$(LOG_TAIL)' >&2; \
     tail -n $(LOG_TAIL) "$$log" >&2; \
   fi; \
 fi
@@ -269,7 +278,7 @@ endif
 # sets no DOCS_CMD gets scripts/render_docs.py of this skill: it renders
 # DOCS_SOURCE to DOCS_OUT with DOCS_OPTIONS (such as --lang de) and writes
 # build/summaries/docs.md. A project that sets DOCS_CMD keeps its own renderer.
-# Marker `# help-docs`: help lists this target only when RENDER_DOCS is 1.
+# Marker `# help-when`: help lists this target only when RENDER_DOCS is 1.
 ifeq ($(value RENDER_DOCS),1)
 DOCS_CMD ?=
 ifeq ($(strip $(value DOCS_CMD)),)
@@ -278,7 +287,7 @@ DOCS_CMD = set -eu; \
 	$(PYTHON) $(CONTRACT_DIR)/scripts/render_docs.py $(DOCS_OPTIONS) $(DOCS_SOURCE) $(DOCS_OUT); \
 	printf '\# docs\n\n%s HTML files.\n' "$$(find $(DOCS_OUT) -type f | wc -l | tr -d ' ')" > build/summaries/docs.md
 endif
-# help-docs
+# help-when: RENDER_DOCS
 .PHONY: docs
 # help-group: Gates
 docs: ## Render the docs
@@ -291,9 +300,9 @@ endif
 endif
 
 # Real recipe. Set PUBLISH_IMAGE=1 only when an image is published.
-# Marker `# help-login`: help lists this target only when PUBLISH_IMAGE is 1.
+# Marker `# help-when`: help lists this target only when PUBLISH_IMAGE is 1.
 ifeq ($(value PUBLISH_IMAGE),1)
-# help-login
+# help-when: PUBLISH_IMAGE
 .PHONY: login
 # help-group: Delivery
 login: ## Log in to the registry
