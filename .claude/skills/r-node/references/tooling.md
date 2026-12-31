@@ -11,7 +11,7 @@
   - Host mode ignores `NODE_RUN_ARGS` and `NODE_USER`.
 - `node.mk` has the targets `npm` and `node-tooling`. The Makefile includes it with `include .claude/skills/r-node/node.mk` after `project.mk` or `sdlc.mk`. To change a variable of `node.mk`, set it before that include.
 - `templates/Makefile.node` fills in each command variable for `node --test`, Prettier, and ESLint.
-- `make lint` also runs `tsc --noEmit` for each tsconfig file in `TYPECHECK_PROJECTS`. The default is `tsconfig.json` when it exists. A project with more tsconfig files, or a `tsconfig.json` that only extends another file, sets the list, for example `TYPECHECK_PROJECTS = tsconfig.client.json tsconfig.server.json`. `make test` runs no typecheck. `typescript` must be a dev dependency.
+- `make lint` also runs `tsc --noEmit` for each tsconfig file in `TYPECHECK_PROJECTS`. The default is `tsconfig.json` when it exists. A project with more tsconfig files, or a `tsconfig.json` that only extends another file, sets the list, for example `TYPECHECK_PROJECTS = tsconfig.app.json tsconfig.node.json`. `make test` runs no typecheck. `typescript` must be a dev dependency.
 - `templates/prettierignore` and `templates/eslint.config.mjs` are the files that Prettier and ESLint need.
 
 ## The dependencies
@@ -31,6 +31,23 @@
 - A private dependency needs `DEPS_REPOS` and `DEPS_TOKEN`. Then `NODE_INSTALL` runs in `NODE_DEPS_IMAGE`, the full Node image, which has git. It passes `DEPS_TOKEN` and runs `DEPS_GIT_AUTH`. A project with its own `NODE` keeps its image and its arguments.
 - A git dependency with a `build`, `install`, or `prepare` script makes npm run `npm install` in that dependency. git is needed only if that script runs git, or if a nested git dependency has no tarball.
 - A command that adds a git dependency by a tag or a branch, such as `make npm ARGS='install github:OWNER/REPO#TAG'`, needs git. For that run, set `NODE_IMAGE` to the full image.
+
+## The dev server
+
+`make dev` runs the project from its source in the foreground, so a change shows without a build. Ctrl-C stops it. `make run` starts the finished image instead. A project sets these variables before the include of `node.mk`:
+
+| Variable | Meaning |
+| --- | --- |
+| `DEV_SERVER` | `1` adds the target `dev`. `make help` then names it |
+| `DEV_PORT` | The port of the server, the same in the container and on `127.0.0.1` of the host. It has no default. `references/ports.md` of `r-github-pipeline` holds the port rules |
+| `DEV_CMD` | The command that starts the server. It listens on `$(DEV_ADDRESS)` and `$(DEV_PORT)`. Default `npm run dev -- --host $(DEV_ADDRESS) --port $(DEV_PORT) --strictPort`, which are options of Vite. The script `dev` of `package.json` is then `vite` |
+| `DEV_RUN_ARGS` | Extra `podman run` arguments of this container only, such as `-v "$(CURDIR)/data":/data:Z`. Bind a second port to `127.0.0.1` too. Host mode ignores them |
+| `DEV_IMAGE` | The image. Default `NODE_IMAGE`. The package `concurrently` needs `ps`, which the slim image does not have: set `DEV_IMAGE = $(NODE_DEPS_IMAGE)` |
+
+- The server listens on `0.0.0.0` in the container, because Podman reaches it only there. `DEV_ADDRESS` holds that address, and `127.0.0.1` in host mode. Do not write the address into `DEV_CMD`.
+- On macOS, `dev` sets `CHOKIDAR_USEPOLLING=1`, so Vite looks for changed files itself. `CHOKIDAR_USEPOLLING=0 make dev` turns that off.
+- `dev` starts no other container. A project whose page needs an API starts both processes in `DEV_CMD`, or serves the API from a Vite plugin.
+- A project that sets its own `NODE` gets no published port from `dev`.
 
 ## `make node-tooling`
 
