@@ -20,7 +20,7 @@ The design package of OrgMe and its subsystems. It holds the colour variables, t
 ## Use
 
 ```sh
-npm install github:rbe/orgme-ui#v0.1.1
+npm install github:rbe/orgme-ui#v0.1.2
 ```
 
 ```tsx
