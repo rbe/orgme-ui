@@ -37,13 +37,13 @@ export function getFocusable(container: HTMLElement): HTMLElement[] {
 export function trapTabKey(e: ReactKeyboardEvent, container: HTMLElement | null): void {
   if (e.key !== "Tab" || !container) return;
   const focusables = getFocusable(container);
-  if (focusables.length === 0) {
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (!first || !last) {
     e.preventDefault();
     container.focus();
     return;
   }
-  const first = focusables[0];
-  const last = focusables[focusables.length - 1];
   const active = document.activeElement;
   if (e.shiftKey) {
     if (active === first || active === container) {

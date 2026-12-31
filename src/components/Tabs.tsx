@@ -39,11 +39,11 @@ export function Tabs({ label, tabs, selected, onSelect, children }: TabsProps) {
             : e.key === "End"
               ? last
               : -1;
-    if (next < 0) return;
+    const target = tabs[next];
+    if (!target) return;
     e.preventDefault();
-    const id = tabs[next].id;
-    onSelect(id);
-    refs.current.get(id)?.focus();
+    onSelect(target.id);
+    refs.current.get(target.id)?.focus();
   }
 
   return (
