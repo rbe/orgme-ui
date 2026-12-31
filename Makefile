@@ -10,9 +10,9 @@
 
 NAME ?= orgme-ui
 OWNER ?= rbe
+# DEV_PORT is the port of the dev server that make dev of r-node starts.
+DEV_SERVER = 1
 DEV_PORT ?= 5176
-# Empty when make has no terminal, such as in a script.
-DEV_TTY := $(shell [ -t 0 ] && printf '%s' -it)
 PACKAGE ?= $(OWNER)/$(NAME)
 
 HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. make dev serves the demo page on http://127.0.0.1:$(DEV_PORT).
@@ -46,13 +46,7 @@ include .claude/skills/r-node/node.mk
 
 # Project targets.
 
-.PHONY: dev clean
-
-# For this target only, $(NODE) gets a terminal and publishes the port. It
-# installs the packages first when package-lock.json changed.
-dev: NODE_RUN_ARGS = $(DEV_TTY) -p 127.0.0.1:$(DEV_PORT):$(DEV_PORT)
-dev: ## Serve the demo page on http://127.0.0.1:DEV_PORT
-	@set -eu; $(NODE_DEPS); $(NODE) npm run dev -- --host 0.0.0.0 --port $(DEV_PORT)
+.PHONY: clean
 
 clean: ## Remove build/, dist/, and node_modules/
 	rm -rf build dist node_modules
