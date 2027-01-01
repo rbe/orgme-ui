@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// The demo page of the package (W-28 of rbe/finanzdesk). make build writes it to dist/.
+// The demo page of the package (W-28 of rbe/orgme). make build writes it to dist/.
 export default defineConfig({
   root: "demo",
   base: "./",
