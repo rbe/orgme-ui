@@ -30,7 +30,7 @@ describe("Sidebar", () => {
     render(<Sidebar brand="OrgMe" groups={DEMO_GROUPS} currentId="notes" />);
     expect(screen.getAllByRole("navigation").map((n) => n.getAttribute("aria-label"))).toEqual([
       "OrgMe",
-      "Dashboard",
+      "Bookmarks",
       "Corpus",
     ]);
     expect(screen.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
