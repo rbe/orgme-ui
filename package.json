@@ -1,6 +1,6 @@
 {
   "name": "@rbe/orgme-ui",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Design package of OrgMe and its subsystems: colour variables, fonts, styles of plain elements, and basic React components.",
   "type": "module",
   "license": "UNLICENSED",

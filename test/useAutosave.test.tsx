@@ -231,4 +231,39 @@ describe("a form that saves itself", () => {
     await act(async () => expect(await mayLeave(ref)).toBe(true));
     expect(write.mock.calls).toEqual([["b"]]);
   });
+
+  it("writes the old value again when nobody knows what is stored", async () => {
+    const write = vi.fn(async () => {});
+    write.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result, rerender } = open(write);
+    rerender({ value: "b" });
+    await pass();
+    expect(result.current.stuck).toBe(true);
+    rerender({ value: "a" });
+    await pass();
+    expect(write.mock.calls).toEqual([["b"], ["a"]]);
+    expect(result.current.phase).toBe("saved");
+  });
+
+  it("holds a half typed value until the focus leaves the field", async () => {
+    const write = vi.fn(async () => {});
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    const { result, rerender } = renderHook(
+      ({ value }) => useAutosave(value, write, { holdWhileTyping: true }),
+      { initialProps: { value: "1" } },
+    );
+    rerender({ value: "5" });
+    await pass();
+    expect(result.current.phase).toBe("typing");
+    rerender({ value: "55" });
+    await pass();
+    expect(write).not.toHaveBeenCalled();
+    await act(async () => expect(await result.current.flush()).toBe(true));
+    expect(write.mock.calls).toEqual([["55"]]);
+    field.remove();
+    rerender({ value: "60" });
+    await pass();
+    expect(write).toHaveBeenCalledTimes(2);
+  });
 });
