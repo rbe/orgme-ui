@@ -1,4 +1,4 @@
-// The design package of OrgMe and its subsystems (ADR-0026 of rbe/finanzdesk).
+// The design package of OrgMe and its subsystems (ADR-0026 of rbe/orgme).
 // Import "@rbe/orgme-ui/styles.css" once at the entry of the app.
 
 export {
