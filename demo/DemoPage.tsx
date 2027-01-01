@@ -40,8 +40,8 @@ export const DEMO_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: "dashboard",
-    title: "Dashboard",
+    id: "bookmarks",
+    title: "Bookmarks",
     items: [{ id: "links", label: "Links", href: "#links" }],
   },
   {
