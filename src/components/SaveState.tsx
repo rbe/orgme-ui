@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { Autosave } from "../lib/useAutosave.ts";
+import { useLeaveGuard } from "../lib/useLeaveGuard.ts";
 import { Btn } from "./basics.tsx";
 
 /*
@@ -8,6 +9,8 @@ import { Btn } from "./basics.tsx";
 
 export interface SaveLabels {
   saving: string;
+  /** The change goes out when the person leaves the field. */
+  typing: string;
   saved: string;
   /** The form is not valid, and the form gives no reason of its own. */
   invalid: string;
@@ -16,11 +19,14 @@ export interface SaveLabels {
   undo: string;
   done: string;
   discard: string;
+  /** The question before a link leaves a change that cannot be stored. */
+  leave: string;
 }
 
 export const SAVE_LABELS: Record<"de" | "en", SaveLabels> = {
   de: {
     saving: "Wird gespeichert …",
+    typing: "Wird gespeichert, sobald du das Feld verlässt.",
     saved: "Gespeichert.",
     invalid: "Noch nicht gespeichert: Ein Feld fehlt oder passt nicht.",
     failed: "Nicht gespeichert.",
@@ -28,9 +34,11 @@ export const SAVE_LABELS: Record<"de" | "en", SaveLabels> = {
     undo: "Änderungen verwerfen",
     done: "Fertig",
     discard: "Ohne Speichern schließen",
+    leave: "Eine Änderung ist noch nicht gespeichert. Die Seite trotzdem verlassen?",
   },
   en: {
     saving: "Saving …",
+    typing: "Saves when you leave the field.",
     saved: "Saved.",
     invalid: "Not saved yet: a field is missing or does not fit.",
     failed: "Not saved.",
@@ -38,6 +46,7 @@ export const SAVE_LABELS: Record<"de" | "en", SaveLabels> = {
     undo: "Discard the changes",
     done: "Done",
     discard: "Close without saving",
+    leave: "A change is not saved yet. Leave the page anyway?",
   },
 };
 
@@ -61,7 +70,9 @@ export function SaveState({
   problemText,
   onUndo,
 }: SaveStateProps) {
-  const states = { idle: "", failed: "", saving: labels.saving, saved: labels.saved, invalid };
+  useLeaveGuard(save.stuck, labels.leave);
+  const { saving, typing, saved } = labels;
+  const states = { idle: "", failed: "", saving, typing, saved, invalid };
   const line = useRef<HTMLDivElement>(null);
 
   /** The buttons go when the problem goes, and the focus on one of them would get lost. */

@@ -12,8 +12,11 @@ import {
 const QUIET_MS = 600;
 
 export type Autosave = {
-  /** invalid: the form holds nothing that may be stored. idle: nothing changed yet. */
-  phase: "idle" | "invalid" | "saving" | "saved" | "failed";
+  /**
+   * invalid: the form holds nothing that may be stored. idle: nothing changed yet. typing: the change goes out
+   * when the focus leaves the field (holdWhileTyping).
+   */
+  phase: "idle" | "invalid" | "typing" | "saving" | "saved" | "failed";
   /** What the last failed write threw, or undefined. */
   error: unknown;
   /** The form holds something that no further waiting stores: its write failed, or it is not valid. */
@@ -34,6 +37,11 @@ export type AutosaveOptions<T> = {
   leave?: (value: T) => Promise<unknown>;
   /** What the person typed, for a form that is not valid from the start. */
   typed?: unknown;
+  /**
+   * A change waits while the focus is in a text field, and goes out when the field loses it or the form closes.
+   * For a form in which a half typed value does harm, such as the 5 of 55.
+   */
+  holdWhileTyping?: boolean;
   /** Lets the page around the form ask whether it may go (mayLeave). */
   ref?: RefObject<Autosave | null>;
 };
@@ -41,6 +49,21 @@ export type AutosaveOptions<T> = {
 /** Whether the form behind `ref` may go: there is none, or everything in it is stored. */
 export async function mayLeave(ref: RefObject<Autosave | null>): Promise<boolean> {
   return (await ref.current?.flush()) ?? true;
+}
+
+const NOT_TYPED = ["button", "checkbox", "color", "file", "radio", "range", "reset", "submit"];
+
+/** Whether the person is in a field where a value grows key by key. */
+function isInTextField(): boolean {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement) return !NOT_TYPED.includes(field.type);
+  return field instanceof HTMLTextAreaElement;
+}
+
+/** Whether no answer came, or none in time. The server can have stored the change. */
+function isUnanswered(error: unknown): boolean {
+  const { name, status } = (error ?? {}) as { name?: string; status?: number };
+  return error instanceof TypeError || name === "TimeoutError" || status === 0;
 }
 
 /** A state of the form, to compare it with another one. */
@@ -62,12 +85,13 @@ const isSame = (one: Keys | null, other: Keys) =>
 export function useAutosave<T>(
   value: T | null,
   write: (value: T) => Promise<unknown>,
-  { leave, typed = value, ref }: AutosaveOptions<T> = {},
+  { leave, typed = value, holdWhileTyping = false, ref }: AutosaveOptions<T> = {},
 ): Autosave {
   const now = { value, key: JSON.stringify(value), typedKey: JSON.stringify(typed), write, leave };
   const { key, typedKey } = now;
   const [stored, setStored] = useState({ key, typedKey });
   const [wrote, setWrote] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const latest = useRef(now);
   const settled = useRef(stored);
@@ -87,6 +111,11 @@ export function useAutosave<T>(
         try {
           await sent.write(sent.value as T);
         } catch (error) {
+          if (isUnanswered(error)) {
+            // Nobody knows what is stored now, so a change back to the old value goes out too.
+            settled.current = { ...settled.current, key: "" };
+            setStored(settled.current);
+          }
           // A change that came during the write gets its own try.
           if (latest.current.key !== sent.key) continue;
           setFailure({ error });
@@ -103,7 +132,13 @@ export function useAutosave<T>(
         latest.current.typedKey === settled.current.typedKey
       );
     }
-    running.current ??= storeLatest().finally(() => (running.current = null));
+    if (!running.current) {
+      setIsSending(true);
+      running.current = storeLatest().finally(() => {
+        running.current = null;
+        setIsSending(false);
+      });
+    }
     return running.current;
   }, []);
 
@@ -112,9 +147,11 @@ export function useAutosave<T>(
   if (failure && key === stored.key) setFailure(null);
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => void flush(), QUIET_MS);
+    const timer = setTimeout(() => {
+      if (!holdWhileTyping || !isInTextField()) void flush();
+    }, QUIET_MS);
     return () => clearTimeout(timer);
-  }, [waiting, key, flush]);
+  }, [waiting, key, flush, holdWhileTyping]);
 
   /** Whether the server gets the last change only with another write. */
   const isUnsent = useCallback(
@@ -153,7 +190,7 @@ export function useAutosave<T>(
   function phaseNow(): Autosave["phase"] {
     if (failed) return "failed";
     if (value === null) return "invalid";
-    if (waiting) return "saving";
+    if (waiting) return holdWhileTyping && !isSending && isInTextField() ? "typing" : "saving";
     return wrote ? "saved" : "idle";
   }
   const save: Autosave = {
