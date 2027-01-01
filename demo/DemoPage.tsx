@@ -18,6 +18,11 @@ import {
   Sidebar,
   Tabs,
   ThemeSwitch,
+  DoneButtons,
+  SAVE_LABELS,
+  SaveState,
+  leaveWhenStored,
+  useAutosave,
   type BadgeTone,
   type NavGroup,
   type RowTone,
@@ -108,11 +113,46 @@ const TONES: Record<DemoRecord["group"], RowTone> = {
   b: { color: "var(--side-b)", soft: "var(--side-b-soft)" },
 };
 
+interface NoteDialogProps {
+  note: string;
+  onNote: (note: string) => void;
+  onClose: () => void;
+}
+
+/** Changes the note of the demo. The text "fail" is refused, to show a failed write. */
+function NoteDialog({ note, onNote, onClose }: NoteDialogProps) {
+  const [text, setText] = useState(note);
+  const save = useAutosave(text.trim() ? text : null, async (changed) => {
+    if (changed === "fail") throw new Error("The demo refuses this text.");
+    onNote(changed);
+  });
+  const close = () => void leaveWhenStored(save, onClose);
+  return (
+    <Modal onClose={close} labelledBy="demo-modal-title">
+      <h2 id="demo-modal-title">Sample dialog</h2>
+      <p>Each change is stored at once. Escape, the backdrop, and Done close this dialog.</p>
+      <label>
+        Note
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={save.onBlur}
+        />
+      </label>
+      <SaveState save={save} invalid="Not saved yet: the note is empty." />
+      <div className="ui-modal-actions">
+        <DoneButtons save={save} onDone={onClose} labels={SAVE_LABELS.en} />
+      </div>
+    </Modal>
+  );
+}
+
 export function DemoPage() {
   const [group, setGroup] = useState("");
   const [tab, setTab] = useState("list");
   const [selected, setSelected] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [note, setNote] = useState("Sample note");
   const [failed, setFailed] = useState(true);
 
   const rows = RECORDS.filter((r) => !group || r.group === group);
@@ -270,18 +310,7 @@ export function DemoPage() {
         </p>
       </Card>
 
-      {modalOpen && (
-        <Modal onClose={() => setModalOpen(false)} labelledBy="demo-modal-title">
-          <h2 id="demo-modal-title">Sample dialog</h2>
-          <p>Escape, the backdrop, and the buttons close this dialog.</p>
-          <div className="ui-modal-actions">
-            <Btn variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Btn>
-            <Btn onClick={() => setModalOpen(false)}>Save</Btn>
-          </div>
-        </Modal>
-      )}
+      {modalOpen && <NoteDialog note={note} onNote={setNote} onClose={() => setModalOpen(false)} />}
     </Shell>
   );
 }

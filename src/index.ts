@@ -35,3 +35,7 @@ export {
 } from "./lib/theme.ts";
 export type { ThemeChoice } from "./lib/theme.ts";
 export { getFocusable, trapTabKey } from "./lib/focusTrap.ts";
+export { useAutosave, mayLeave } from "./lib/useAutosave.ts";
+export type { Autosave, AutosaveOptions } from "./lib/useAutosave.ts";
+export { SaveState, DoneButtons, leaveWhenStored, SAVE_LABELS } from "./components/SaveState.tsx";
+export type { SaveLabels, SaveStateProps, DoneButtonsProps } from "./components/SaveState.tsx";

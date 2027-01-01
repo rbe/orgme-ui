@@ -582,3 +582,24 @@
     transition: none;
   }
 }
+
+.ui-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+/* A problem stays in sight when the form is longer than the window. */
+.ui-save:has(.ui-save-problem) {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--surface);
+}
+
+.ui-save-problem {
+  color: var(--bad);
+  font-weight: 600;
+}
