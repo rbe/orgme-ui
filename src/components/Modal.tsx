@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   type FormEvent,
   type KeyboardEvent,
@@ -36,6 +37,15 @@ export interface ModalProps {
   lockScroll?: boolean;
 }
 
+/** Runs `action` on the first call only. */
+function once(action: () => void): () => void {
+  let done = false;
+  return () => {
+    if (!done) action();
+    done = true;
+  };
+}
+
 export function Modal({
   onClose,
   children,
@@ -47,6 +57,7 @@ export function Modal({
   lockScroll = false,
 }: ModalProps) {
   const panelRef = useRef<HTMLElement | null>(null);
+  const returnFocus = useRef<() => void>(() => undefined);
   const pressOnBackdrop = useRef(false);
 
   const setPanel = useCallback((el: HTMLElement | null) => {
@@ -57,8 +68,15 @@ export function Modal({
     const opener = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     if (panel) (getFocusable(panel)[0] ?? panel).focus();
-    return () => opener?.focus?.();
+    returnFocus.current = once(() => opener?.focus?.());
+    return () => returnFocus.current();
   }, []);
+
+  // React runs the cleanup above at once only when a click or a key closes the
+  // dialog directly. After a wait, such as for a last save, it runs some time
+  // after the dialog left the page, and no element has the focus until then.
+  // The microtask returns the focus right after the step that removes the dialog.
+  useLayoutEffect(() => () => queueMicrotask(returnFocus.current), []);
 
   useEffect(() => {
     function onKeyDown(e: globalThis.KeyboardEvent) {
