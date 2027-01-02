@@ -1,7 +1,7 @@
 // id: ADR-0001
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   Badge,
@@ -166,42 +166,122 @@ describe("Modal", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("has returned the focus at the moment when the dialog leaves the page", async () => {
-    function LateOpener() {
-      const [open, setOpen] = useState(false);
-      // A form that stores its last change first closes the dialog after the click.
-      async function closeLater() {
-        await Promise.resolve();
-        setOpen(false);
-      }
-      return (
-        <>
-          <button type="button" onClick={() => setOpen(true)}>
-            open
-          </button>
-          {open && (
-            <Modal onClose={() => void closeLater()} label="Sample">
-              <button type="button">first</button>
-            </Modal>
-          )}
-        </>
-      );
+  /** The step that removes a dialog ends with its microtasks. The next task can be a key of the person. */
+  function recordFocusAfterClose(): (Element | null)[] {
+    const focus: (Element | null)[] = [];
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole("dialog")) return;
+      observer.disconnect();
+      queueMicrotask(() => focus.push(document.activeElement));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return focus;
+  }
+
+  /** A page with a form stores the last change first, and closes the dialog after that. */
+  function LateOpener() {
+    const [open, setOpen] = useState(false);
+    async function closeLater() {
+      await Promise.resolve();
+      setOpen(false);
     }
+    return (
+      <div tabIndex={-1}>
+        <button type="button" onClick={() => setOpen(true)}>
+          open
+        </button>
+        {open && (
+          <Modal onClose={() => void closeLater()} label="Sample">
+            <button type="button">first</button>
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
+  it("returns the focus in the step that removes the dialog, also when the close waits", async () => {
     render(<LateOpener />);
     const opener = screen.getByRole("button", { name: "open" });
     opener.focus();
     fireEvent.click(opener);
     expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
 
-    const focusAfterClose: (Element | null)[] = [];
-    const observer = new MutationObserver(() => {
-      if (!screen.queryByRole("dialog")) focusAfterClose.push(document.activeElement);
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const focus = recordFocusAfterClose();
     fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(focusAfterClose).not.toHaveLength(0));
-    observer.disconnect();
-    expect(focusAfterClose[0]).toBe(opener);
+    await waitFor(() => expect(focus).toEqual([opener]));
+  });
+
+  it("returns the focus after a click on the backdrop inside a page that can take the focus", async () => {
+    const user = userEvent.setup();
+    render(<LateOpener />);
+    const opener = screen.getByRole("button", { name: "open" });
+    await user.click(opener);
+    await user.click(screen.getByRole("dialog").parentElement!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
+  it("keeps the focus in an open dialog in the strict mode of React", async () => {
+    const user = userEvent.setup();
+    render(
+      <StrictMode>
+        <LateOpener />
+      </StrictMode>,
+    );
+    await user.click(screen.getByRole("button", { name: "open" }));
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+  });
+
+  it("returns the focus to an opener that is disabled while the dialog is open", async () => {
+    function DisabledOpener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" disabled={open} onClick={() => setOpen(true)}>
+            open
+          </button>
+          {open && <Modal onClose={() => setOpen(false)} label="Sample" children="body" />}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<DisabledOpener />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
+  });
+
+  it("returns the focus to the first opener when two nested dialogs close together", async () => {
+    function NestedOpener() {
+      const [depth, setDepth] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setDepth(1)}>
+            open
+          </button>
+          {depth > 0 && (
+            <Modal onClose={() => setDepth(0)} label="Outer">
+              <button type="button" onClick={() => setDepth(2)}>
+                more
+              </button>
+              {depth > 1 && (
+                <Modal onClose={() => setDepth(0)} label="Inner">
+                  <button type="button">first</button>
+                </Modal>
+              )}
+            </Modal>
+          )}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<NestedOpener />);
+    await user.click(screen.getByRole("button", { name: "open" }));
+    await user.click(screen.getByRole("button", { name: "more" }));
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
   });
 
   it("closes on a click on the backdrop, not on a click in the panel", async () => {
