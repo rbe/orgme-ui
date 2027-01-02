@@ -1,5 +1,5 @@
 // id: ADR-0001
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -164,6 +164,44 @@ describe("Modal", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener).toHaveFocus();
+  });
+
+  it("has returned the focus at the moment when the dialog leaves the page", async () => {
+    function LateOpener() {
+      const [open, setOpen] = useState(false);
+      // A form that stores its last change first closes the dialog after the click.
+      async function closeLater() {
+        await Promise.resolve();
+        setOpen(false);
+      }
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            open
+          </button>
+          {open && (
+            <Modal onClose={() => void closeLater()} label="Sample">
+              <button type="button">first</button>
+            </Modal>
+          )}
+        </>
+      );
+    }
+    render(<LateOpener />);
+    const opener = screen.getByRole("button", { name: "open" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+
+    const focusAfterClose: (Element | null)[] = [];
+    const observer = new MutationObserver(() => {
+      if (!screen.queryByRole("dialog")) focusAfterClose.push(document.activeElement);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(focusAfterClose).not.toHaveLength(0));
+    observer.disconnect();
+    expect(focusAfterClose[0]).toBe(opener);
   });
 
   it("closes on a click on the backdrop, not on a click in the panel", async () => {

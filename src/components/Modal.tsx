@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   type FormEvent,
   type KeyboardEvent,
@@ -53,7 +54,9 @@ export function Modal({
     panelRef.current = el;
   }, []);
 
-  useEffect(() => {
+  // A layout effect, because React runs the cleanup of a plain effect only some
+  // time after the dialog left the page. Until then no element has the focus.
+  useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     if (panel) (getFocusable(panel)[0] ?? panel).focus();
